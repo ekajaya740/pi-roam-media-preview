@@ -1,7 +1,7 @@
 # Media Preview
 
-Image and file previews in Pi Roam chats: a preview card for images and files an agent shows, and previews of files
-pasted into the composer.
+Image and file previews in Pi Roam chats: a preview card for images and files an agent shows, previews of files pasted
+into the composer, and thumbnails of pictures attached to a sent message.
 
 ## What it does
 
@@ -20,6 +20,9 @@ pasted into the composer.
   path, kind, size and caption — no copy of its bytes.
 - **Files pasted or dropped into the composer** show a thumbnail (or a file chip) under the field until the message is
   sent or the file's chip leaves the draft; a press opens their preview in a sheet. The files plugin still uploads them.
+- **Pictures attached to a sent message** show a thumbnail at the top of the message's bubble (a press opens the
+  picture full screen, with download). The message's file mention names the file; the thumbnail reads it live through
+  `Files` as the reader, so it shows after a reload and on every device too.
 
 ## Next milestone
 
