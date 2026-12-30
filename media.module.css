@@ -103,7 +103,7 @@
 .foot {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
