@@ -9,6 +9,7 @@
 
 import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import {
+	CloseSmallIcon,
 	CodeText,
 	codeLanguage,
 	DescriptionIcon,
@@ -291,33 +292,50 @@ export function PastePreview({ where }: ComposerButtonProps) {
 				createPortal(
 					<div className={styles.composerThumbs} data-media-preview-thumbs="" key={list[0]!.id}>
 						{list.map((file) => (
-							<button
-								aria-label={t("pastedFile", file.name)}
-								className={styles.composerThumb}
-								data-media-preview-thumb={file.kind}
-								key={file.id}
-								onClick={(event) => {
-									event.preventDefault();
-									event.stopPropagation();
-									open(file.id);
-								}}
-								onMouseDown={(event) => {
-									// Keep the focus in the field (a phone's keyboard stays up), as the composer's own controls do.
-									event.preventDefault();
-									event.stopPropagation();
-								}}
-								title={file.name}
-								type="button"
-							>
-								{file.kind === "image" && file.url !== undefined ? (
-									<img alt="" className={styles.composerThumbImage} src={file.url} />
-								) : (
-									<>
-										<DescriptionIcon />
-										<span className={styles.composerThumbName}>{file.name}</span>
-									</>
-								)}
-							</button>
+							<span className={styles.composerThumbWrap} key={file.id}>
+								<button
+									aria-label={t("pastedFile", file.name)}
+									className={styles.composerThumb}
+									data-media-preview-thumb={file.kind}
+									onClick={(event) => {
+										event.preventDefault();
+										event.stopPropagation();
+										open(file.id);
+									}}
+									onMouseDown={(event) => {
+										// Keep the focus in the field (a phone's keyboard stays up), as the composer's own controls do.
+										event.preventDefault();
+										event.stopPropagation();
+									}}
+									title={file.name}
+									type="button"
+								>
+									{file.kind === "image" && file.url !== undefined ? (
+										<img alt="" className={styles.composerThumbImage} src={file.url} />
+									) : (
+										<>
+											<DescriptionIcon />
+											<span className={styles.composerThumbName}>{file.name}</span>
+										</>
+									)}
+								</button>
+								<button
+									aria-label={t("dismiss", file.name)}
+									className={styles.composerThumbDismiss}
+									onClick={(event) => {
+										event.preventDefault();
+										event.stopPropagation();
+										update(key, (before) => before.filter((each) => each.id !== file.id));
+									}}
+									onMouseDown={(event) => {
+										event.preventDefault();
+										event.stopPropagation();
+									}}
+									type="button"
+								>
+									<CloseSmallIcon />
+								</button>
+							</span>
 						))}
 					</div>,
 					panel,

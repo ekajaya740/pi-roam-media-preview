@@ -271,6 +271,42 @@
 	max-inline-size: 100%;
 }
 
+.composerThumbWrap {
+	position: relative;
+	display: inline-flex;
+}
+
+/* A pasted preview's dismiss: a small × at its corner. */
+.composerThumbDismiss {
+	position: absolute;
+	inset-block-start: calc(var(--semantic-dimension-space-padding-xx-small) * -1);
+	inset-inline-end: calc(var(--semantic-dimension-space-padding-xx-small) * -1);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	inline-size: 1.25rem;
+	block-size: 1.25rem;
+	padding: 0;
+	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-canvas);
+	color: var(--semantic-color-text-secondary);
+	cursor: pointer;
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+.composerThumbDismiss:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+@media (hover: hover) {
+	.composerThumbDismiss:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+		color: var(--semantic-color-text-primary);
+	}
+}
+
 .composerThumb {
 	display: inline-flex;
 	align-items: center;
