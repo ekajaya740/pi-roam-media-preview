@@ -105,6 +105,11 @@
 	color: var(--semantic-color-icon-secondary);
 }
 
+.rowChevron {
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
+}
+
 .fileName {
 	flex: 1 1 auto;
 	min-inline-size: 0;
