@@ -39,6 +39,7 @@ export const messages = mediaPreviewPlugin.messages({
 		download: "Download",
 		loading: "Loading preview…",
 		failed: "The preview can't be shown here.",
+		retry: "Retry",
 		empty: "Nothing to preview here.",
 		diagramDrawing: "Drawing the diagram…",
 		diagramFailed: "The diagram can't be drawn here.",

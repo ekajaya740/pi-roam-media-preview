@@ -171,7 +171,7 @@ type Load =
 /** A card: its preview body, its foot (the file's chip, the caption, its kind and size) and its details sheet. */
 function PreviewCard({ preview, session }: { readonly preview: PreviewShown; readonly session: SessionId }) {
 	const { t } = useMessages(messages);
-	const load = usePreviewLoad(session, preview);
+	const { load, retry } = usePreviewLoad(session, preview);
 	const sheet = useSheet();
 	const [viewer] = useState(() => ImageViewer.createHandle<ImageViewerItem>());
 	const detailsOpen = sheet.isOpen("details");
@@ -232,7 +232,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 							/>
 						</ImageViewer.Trigger>
 					) : (
-						<Placeholder load={load} />
+						<Placeholder load={load} onRetry={retry} />
 					)}
 				</div>
 			) : preview.kind === "mermaid" ? (
@@ -240,7 +240,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					{load.kind === "ready" && load.value.kind === "text" ? (
 						<MermaidDiagram label={preview.name} text={load.value.text} />
 					) : (
-						<Placeholder load={load} />
+						<Placeholder load={load} onRetry={retry} />
 					)}
 				</DiagramButton>
 			) : preview.kind === "audio" ? (
@@ -255,7 +255,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 							src={load.value.url}
 						/>
 					) : (
-						<Placeholder load={load} />
+						<Placeholder load={load} onRetry={retry} />
 					)}
 				</div>
 			) : preview.kind === "video" ? (
@@ -272,7 +272,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 							src={load.value.url}
 						/>
 					) : (
-						<Placeholder load={load} />
+						<Placeholder load={load} onRetry={retry} />
 					)}
 				</div>
 			) : (
@@ -337,11 +337,20 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 	);
 }
 
-/** A preview's load: its bytes read through the files plugin's `Files` as the reader, held while the card shows. */
-function usePreviewLoad(session: SessionId, preview: PreviewShown): Load {
+/**
+ * A preview's load: its bytes read through the files plugin's `Files` as the reader, held while the card shows; `retry`
+ * reads again after a failure.
+ */
+function usePreviewLoad(
+	session: SessionId,
+	preview: PreviewShown,
+): { readonly load: Load; readonly retry: () => void } {
 	const hold = useHeld(Files, { workspace: session, machine: preview.machine }, []);
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 	const [load, setLoad] = useState<Load>({ kind: "loading" });
+	// Counts the attempts: `retry` makes a new one after a failure.
+	const [attempt, setAttempt] = useState(0);
+	const retry = useCallback(() => setAttempt((n) => n + 1), []);
 	const files = hold.kind === "ready" ? hold.held.plain : undefined;
 	const failure = hold.kind === "failed" ? hold.error : hold.kind === "unavailable" ? (hold.why ?? "") : undefined;
 	const { kind, path } = preview;
@@ -379,8 +388,8 @@ function usePreviewLoad(session: SessionId, preview: PreviewShown): Load {
 			aborted.abort();
 			release?.();
 		};
-	}, [failure, files, kind, path]);
-	return load;
+	}, [attempt, failure, files, kind, path]);
+	return { load, retry };
 }
 
 /** What a picture's load gives: its blob URL (released by `release`) and its size in pixels. */
@@ -452,8 +461,8 @@ async function loadPreview(
 	}
 }
 
-/** The preview's body while it loads, or why it can't be shown. */
-function Placeholder({ load }: { readonly load: Load }) {
+/** The preview's body while it loads, or why it can't be shown, with Retry when it failed. */
+function Placeholder({ load, onRetry }: { readonly load: Load; readonly onRetry?: () => void }) {
 	const { t } = useMessages(messages);
 	const error = load.kind === "failed" && load.error !== "" ? load.error : undefined;
 	return (
@@ -463,6 +472,11 @@ function Placeholder({ load }: { readonly load: Load }) {
 			data-media-preview-loading={load.kind === "loading" ? "" : undefined}
 		>
 			{load.kind === "failed" ? (error ?? t("failed")) : t("loading")}
+			{load.kind === "failed" && onRetry !== undefined ? (
+				<Button density="compact" hierarchy="secondary" onClick={onRetry}>
+					{t("retry")}
+				</Button>
+			) : null}
 		</span>
 	);
 }
