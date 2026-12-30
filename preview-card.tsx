@@ -5,7 +5,7 @@
 // reader (so what a reader may reach is checked there); the call keeps no copy of them. The file's name is the
 // transcript's path chip (`PathChip`), opening the file in the File pane as an answer's path does.
 
-import { ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
+import { Button, ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { type Context, formatBytes, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import {
@@ -272,15 +272,15 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 				)}
 				<span className={styles.meta}>{meta}</span>
 				{preview.kind === "image" || preview.kind === "audio" || preview.kind === "video" ? (
-					<button
+					<Button
 						aria-label={t("showDetails", preview.name)}
-						className={styles.more}
 						data-media-preview-expand=""
+						density="compact"
+						hierarchy="tertiary"
 						onClick={openDetails}
-						type="button"
 					>
 						{t("details")}
-					</button>
+					</Button>
 				) : null}
 			</footer>
 			{preview.kind === "image" ? (
