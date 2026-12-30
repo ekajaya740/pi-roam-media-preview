@@ -1,9 +1,10 @@
 // The media preview plugin on the page: its tools kind's page (`switchesPage`: its switch in Settings), its preview
-// tool's card (`toolCard`: the preview card in the transcript), and the composer's pasted files (an `attach` part that
-// watches the composer's paste and drop events, and a `below` part that draws their previews), with its texts.
+// tool's card (`toolCard`: the preview card in the transcript), the composer's pasted files (an `attach` part that
+// watches the composer's paste and drop events, and a `below` part that draws their previews), and sent messages'
+// picture files (a page hold that draws their thumbnails into the message bubbles, `sent-preview.tsx`), with its texts.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
-import { CheckRow, ImageIcon } from "@earendil-works/pi-roam/v1/web";
+import { CheckRow, ImageIcon, pageHold } from "@earendil-works/pi-roam/v1/web";
 import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -13,6 +14,7 @@ import { MERMAID_VIEWER } from "./mermaid-file-viewer.tsx";
 import { messages } from "./messages.ts";
 import { mediaPreviewPlugin } from "./plugin.ts";
 import { PREVIEW_CARD } from "./preview-card.tsx";
+import { SentPreviews } from "./sent-preview.tsx";
 
 export default defineFacet((_host, self) => {
 	self.contribute(Translations, messages.translations);
@@ -34,4 +36,6 @@ export default defineFacet((_host, self) => {
 	// under the field (`below`).
 	composerPart(self, { slot: "attach", part: mediaPreviewPlugin.id("paste-watch"), component: PasteWatcher });
 	composerPart(self, { slot: "below", part: mediaPreviewPlugin.id("paste"), component: PastePreview });
+	// Sent messages' picture files: a thumbnail in each message bubble that attaches a picture (`sent-preview.tsx`).
+	pageHold(self, SentPreviews);
 });

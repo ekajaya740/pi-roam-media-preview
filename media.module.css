@@ -420,3 +420,40 @@
 		outline-color: oklch(1 0 0 / 0.1);
 	}
 }
+
+/* A sent message's picture files (`sent-preview.tsx`): a square thumbnail at the top of its bubble. */
+.sentThumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.sentThumbs:empty {
+	display: none;
+}
+
+.sentThumb {
+	display: block;
+}
+
+.sentThumbTrigger {
+	display: block;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	cursor: zoom-in;
+}
+
+.sentThumbTrigger:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+.sentThumbImage {
+	display: block;
+	inline-size: 4rem;
+	block-size: 4rem;
+	border-radius: var(--semantic-dimension-radius-small);
+	object-fit: cover;
+}

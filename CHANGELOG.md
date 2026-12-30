@@ -1,8 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0]
 
-- Previews inline in the chat for HTML widgets, with Open in the side pane kept.
+- **Sent messages' picture attachments**: a picture attached to a sent message (the `Upload › image.png` chip of a file
+  mention) shows a square thumbnail at the top of the message's bubble; a press opens it full screen, with download.
+  The file is read from the message's own file mention through the files plugin's `Files` as the reader, so it shows
+  after a reload and on every device.
 
 ## [0.2.0]
 
