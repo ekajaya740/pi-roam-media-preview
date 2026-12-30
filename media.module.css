@@ -71,6 +71,21 @@
 	max-inline-size: min(100%, 22rem);
 	max-block-size: 16rem;
 	border-radius: var(--semantic-dimension-radius-small);
+	/* A faint inner outline keeps a picture from blending into the canvas on either theme. */
+	outline: var(--semantic-dimension-border-width-default) solid oklch(0 0 0 / 0.1);
+	outline-offset: calc(var(--semantic-dimension-border-width-default) * -1);
+}
+
+:global(html[data-color-scheme="dark"]) .thumbnail,
+:global(html[data-color-scheme="dark"]) .sheetImage {
+	outline-color: oklch(1 0 0 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+	:global(html:not([data-color-scheme="light"])) .thumbnail,
+	:global(html:not([data-color-scheme="light"])) .sheetImage {
+		outline-color: oklch(1 0 0 / 0.1);
+	}
 }
 
 .video {
@@ -187,6 +202,8 @@
 	max-block-size: 60vh;
 	border-radius: var(--semantic-dimension-radius-small);
 	object-fit: contain;
+	outline: var(--semantic-dimension-border-width-default) solid oklch(0 0 0 / 0.1);
+	outline-offset: calc(var(--semantic-dimension-border-width-default) * -1);
 }
 
 .sheetVideo {
