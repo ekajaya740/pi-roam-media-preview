@@ -1,11 +1,14 @@
-// The composer's pasted files: a thumbnail (or a file's icon and name) of each file pasted or dropped into the composer,
-// in the row under it (`below`), until the message is sent or the file's chip leaves the draft. A press opens the file's
-// preview (its picture, player or text, and its details) in a sheet of the page, Back closing it.
+// The composer's attached files: a thumbnail (or a file's icon and name) of each file pasted, dropped or picked into the
+// composer, in the row under it (`below`), until the message is sent or the file's chip leaves the draft. A press opens
+// the file's preview (its picture, player or text, and its details) in a sheet of the page, Back closing it.
 //
-// The files themselves stay the files plugin's to upload (`attach`): a watcher part there (`PasteWatcher`, rendered
-// while the composer shows) reads the composer's paste and drop events and keeps the files by the composer's place
-// (`where`); this part (`PastePreview`) draws them. A preview stays while a chip of the composer's field names its file
-// (the upload's or the mention's the upload landed as), and goes when the draft is sent or the chip removed.
+// The files themselves stay the files plugin's to upload (`attach`): this part (`PastePreview`) only reads the
+// composer's own events — a paste, a drop on the composer or on the view around it (`AttachDrop`), and a file picked
+// with Attach (its hidden file input's change) — keeping the files by the composer's place (`where`), and draws them.
+// It lives in the `below` row rather than the `attach` slot because the composer renders no `attach` part outside a
+// session (the start screen, where files are held until the send), and the previews must show there too. A preview
+// stays while a chip of the composer's field names its file (the upload's or the mention's the upload landed as), and
+// goes when the draft is sent or the chip removed.
 
 import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import {
@@ -17,7 +20,7 @@ import {
 	useMessages,
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
-import type { AttacherProps, ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import styles from "./media.module.css";
@@ -162,56 +165,6 @@ function pruneOf(key: string, root: Element): void {
 	if (kept.length !== entry.files.length) update(key, () => kept);
 }
 
-/**
- * The composer's `attach` part that watches pasted and dropped files: it reports nothing (the files plugin attaches
- * them), it only reads the composer's paste and drop events and the chips in its field, keeping the previews for
- * `PastePreview` to draw. Renders a hidden anchor, to find the composer around it.
- */
-export function PasteWatcher({ where }: AttacherProps) {
-	const anchor = useRef<HTMLSpanElement>(null);
-	const key = whereKey(where);
-	useEffect(() => {
-		// The composer's panel (`[data-composer]`) is a sibling of this anchor, not an ancestor: find the nearest ancestor
-		// holding one (the dock the composer stands in).
-		let root = anchor.current?.parentElement ?? undefined;
-		while (root !== undefined && root !== null && root.querySelector("[data-composer]") === null)
-			root = root.parentElement ?? undefined;
-		if (root === undefined || root === null) return;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const prune = () => pruneOf(key, root);
-		const later = () => {
-			if (timer !== undefined) clearTimeout(timer);
-			timer = setTimeout(prune, GRACE_MS + 100);
-		};
-		const onPaste = (event: Event) => {
-			if (!(event instanceof ClipboardEvent)) return;
-			const files = filesOf(event.clipboardData);
-			if (files.length === 0) return;
-			addFiles(key, files);
-			later();
-		};
-		const onDrop = (event: Event) => {
-			if (!(event instanceof DragEvent)) return;
-			const files = filesOf(event.dataTransfer);
-			if (files.length === 0) return;
-			addFiles(key, files);
-			later();
-		};
-		const observer = new MutationObserver(prune);
-		observer.observe(root, { childList: true, characterData: true, subtree: true });
-		// Captured: the field's own paste handler may stop the event before it bubbles.
-		root.addEventListener("paste", onPaste, true);
-		root.addEventListener("drop", onDrop, true);
-		return () => {
-			if (timer !== undefined) clearTimeout(timer);
-			observer.disconnect();
-			root.removeEventListener("paste", onPaste, true);
-			root.removeEventListener("drop", onDrop, true);
-		};
-	}, [key]);
-	return <span hidden data-media-preview-watch="" ref={anchor} />;
-}
-
 /** No composer panel found for a pasted file. */
 const NO_PANELS: ReadonlyMap<string, Element> = new Map();
 
@@ -236,19 +189,81 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		useCallback(() => snapshotOf(key), [key]),
 	);
 	const sheet = useSheet();
+	const anchor = useRef<HTMLSpanElement>(null);
+	const [root, setRoot] = useState<Element | undefined>(undefined);
 	const [shown, setShown] = useState<string | undefined>(undefined);
 	const [panels, setPanels] = useState<ReadonlyMap<string, Element>>(NO_PANELS);
-	// The composer panel each pasted file's chip stands in, found again as the field draws (the upload chip becomes the
+	// Watches this composer for attached files: a paste, a drop on the composer or on the view around it (AttachDrop),
+	// and a file picked with Attach (its hidden file input's change). The files plugin attaches them; this only keeps
+	// their previews. The composer's panel (`[data-composer]`) is a sibling of this row, not an ancestor: find the
+	// nearest ancestor holding one (the dock the composer stands in; the start screen's block), and the drop zone.
+	useEffect(() => {
+		const at = anchor.current;
+		if (at === null) return;
+		let found: Element | null = at.parentElement;
+		while (found !== null && found.querySelector("[data-composer]") === null) found = found.parentElement;
+		if (found === null) return;
+		const composer = found;
+		setRoot(composer);
+		const zone = at.closest("[data-attach-drop]");
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const prune = () => pruneOf(key, composer);
+		const later = () => {
+			if (timer !== undefined) clearTimeout(timer);
+			timer = setTimeout(prune, GRACE_MS + 100);
+		};
+		const inside = (target: EventTarget | null, extra: Element | null) =>
+			target instanceof Node && (composer.contains(target) || extra?.contains(target) === true);
+		const onPaste = (event: Event) => {
+			if (!(event instanceof ClipboardEvent) || !inside(event.target, null)) return;
+			const files = filesOf(event.clipboardData);
+			if (files.length === 0) return;
+			addFiles(key, files);
+			later();
+		};
+		const onDrop = (event: Event) => {
+			if (!(event instanceof DragEvent) || !inside(event.target, zone)) return;
+			const files = filesOf(event.dataTransfer);
+			if (files.length === 0) return;
+			addFiles(key, files);
+			later();
+		};
+		// A file picked with the composer's Attach: its hidden input's change (the picker's own change event).
+		const onChange = (event: Event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLInputElement) || target.type !== "file" || !composer.contains(target)) return;
+			const picked = [...(target.files ?? [])];
+			if (picked.length === 0) return;
+			addFiles(key, picked);
+			later();
+		};
+		const observer = new MutationObserver(prune);
+		observer.observe(composer, { childList: true, characterData: true, subtree: true });
+		// Captured on the page: the field's own paste and drop handlers may stop the event before it bubbles, and a drop
+		// on the view around the composer lands outside the composer's own elements.
+		document.addEventListener("paste", onPaste, true);
+		document.addEventListener("drop", onDrop, true);
+		document.addEventListener("change", onChange, true);
+		return () => {
+			if (timer !== undefined) clearTimeout(timer);
+			observer.disconnect();
+			document.removeEventListener("paste", onPaste, true);
+			document.removeEventListener("drop", onDrop, true);
+			document.removeEventListener("change", onChange, true);
+		};
+	}, [key]);
+	// The composer panel each attached file's chip stands in, found again as the field draws (the upload chip becomes the
 	// file's chip once it lands), a little after the DOM changes.
 	useEffect(() => {
 		if (files.length === 0) {
 			setPanels(NO_PANELS);
 			return;
 		}
+		const scope = root ?? document;
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const find = () => {
 			timer = undefined;
-			const candidates = [...document.querySelectorAll("[data-composer-field]")];
+			const candidates = [...scope.querySelectorAll("[data-composer-field]")];
 			const found = new Map<string, Element>();
 			for (const file of files) {
 				const panel = candidates.find((candidate) =>
@@ -265,12 +280,12 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		};
 		find();
 		const observer = new MutationObserver(later);
-		observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+		observer.observe(scope, { childList: true, subtree: true, characterData: true });
 		return () => {
 			if (timer !== undefined) clearTimeout(timer);
 			observer.disconnect();
 		};
-	}, [files]);
+	}, [files, root]);
 	const selected = files.find((file) => file.id === shown);
 	const sheetOpen = sheet.isOpen("file");
 	const open = (id: string) => {
@@ -288,6 +303,7 @@ export function PastePreview({ where }: ComposerButtonProps) {
 	}
 	return (
 		<>
+			<span hidden data-media-preview-watch="" ref={anchor} />
 			{[...grouped].map(([panel, list]) =>
 				createPortal(
 					<div className={styles.composerThumbs} data-media-preview-thumbs="" key={list[0]!.id}>
