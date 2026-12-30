@@ -109,7 +109,9 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+/* The name takes a row of its own: the chip keeps the whole name (truncated only past the card's width). */
 .name {
+	flex: 1 1 100%;
 	min-inline-size: 0;
 }
 
