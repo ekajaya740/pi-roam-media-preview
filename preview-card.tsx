@@ -28,7 +28,7 @@ import {
 	type ToolCard,
 	useSessionSide,
 } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import styles from "./media.module.css";
 import { MermaidDiagram, mermaidBlocksOf } from "./mermaid-view.tsx";
 import { messages } from "./messages.ts";
@@ -119,6 +119,42 @@ export function PreviewItem({ call }: { readonly call: ItemCall }) {
 	return <PreviewCard preview={preview} session={call.session} />;
 }
 
+/**
+ * A diagram's card: a press opens its file in the sidebar, but a drag that scrolls the diagram (touch) is no press.
+ */
+function DiagramButton(props: { readonly onPress: () => void; readonly children: ReactNode }) {
+	const { onPress, children } = props;
+	// The scroller's position when the press began: changed means the pointer dragged the diagram, not pressed it.
+	const press = useRef<{ readonly left: number; readonly top: number } | undefined>(undefined);
+	const scrollerOf = (button: HTMLButtonElement): HTMLElement | null =>
+		button.firstElementChild instanceof HTMLElement ? button.firstElementChild : null;
+	return (
+		<button
+			className={styles.diagramButton}
+			data-media-preview-body=""
+			onClick={(event) => {
+				const scroller = scrollerOf(event.currentTarget);
+				const start = press.current;
+				press.current = undefined;
+				if (
+					scroller !== null &&
+					start !== undefined &&
+					(scroller.scrollLeft !== start.left || scroller.scrollTop !== start.top)
+				)
+					return;
+				onPress();
+			}}
+			onPointerDown={(event) => {
+				const scroller = scrollerOf(event.currentTarget);
+				press.current = scroller === null ? undefined : { left: scroller.scrollLeft, top: scroller.scrollTop };
+			}}
+			type="button"
+		>
+			{children}
+		</button>
+	);
+}
+
 /** What a preview loaded of its file: an image's URL and size, its text, or a player's address. */
 type Loaded =
 	| { readonly kind: "image"; readonly src: string; readonly width: number; readonly height: number }
@@ -200,13 +236,13 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					)}
 				</div>
 			) : preview.kind === "mermaid" ? (
-				<button className={styles.diagramButton} data-media-preview-body="" onClick={openFile} type="button">
+				<DiagramButton onPress={openFile}>
 					{load.kind === "ready" && load.value.kind === "text" ? (
 						<MermaidDiagram label={preview.name} text={load.value.text} />
 					) : (
 						<Placeholder load={load} />
 					)}
-				</button>
+				</DiagramButton>
 			) : preview.kind === "audio" ? (
 				<div className={styles.body} data-media-preview-body="">
 					{load.kind === "ready" && load.value.kind === "media" ? (
@@ -242,15 +278,9 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 			) : (
 				<>
 					{diagrams.map((block, index) => (
-						<button
-							className={styles.diagramButton}
-							data-media-preview-body=""
-							key={`${index}-${block.slice(0, 32)}`}
-							onClick={openFile}
-							type="button"
-						>
+						<DiagramButton key={`${index}-${block.slice(0, 32)}`} onPress={openFile}>
 							<MermaidDiagram label={`${preview.name} ${index + 1}`} text={block} />
-						</button>
+						</DiagramButton>
 					))}
 					<button className={styles.fileRow} data-media-preview-body="" onClick={openFile} type="button">
 						<DescriptionIcon />
