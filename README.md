@@ -18,8 +18,10 @@ into the composer, and thumbnails of pictures attached to a sent message.
 - **The card reads the file live** through the files plugin's `Files` as the reader, so what a reader may reach is
   checked there (Use reaches the machine, Read only the place's folders and its uploads). The call keeps the file's
   path, kind, size and caption — no copy of its bytes.
-- **Files pasted or dropped into the composer** show a thumbnail (or a file chip) under the field until the message is
-  sent or the file's chip leaves the draft; a press opens their preview in a sheet. The files plugin still uploads them.
+- **Files pasted, dropped or picked into the composer** (also on the start screen, before a session exists) show a
+  thumbnail (or a file chip) at the top of the field until the message is sent or the file's chip leaves the draft; a
+  press opens their preview in a sheet, and the × removes the attachment from the draft (its chip). The files plugin
+  still uploads them.
 - **Pictures attached to a sent message** show a thumbnail at the top of the message's bubble (a press opens the
   picture full screen, with download). The message's file mention names the file; the thumbnail reads it live through
   `Files` as the reader, so it shows after a reload and on every device too.

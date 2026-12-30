@@ -165,6 +165,35 @@ function pruneOf(key: string, root: Element): void {
 	if (kept.length !== entry.files.length) update(key, () => kept);
 }
 
+/**
+ * Takes the chip naming `name` out of composer `root`'s draft, as a person does: a press on the chip selects it for
+ * removal (Elanor's composer editor arms a chip on a press) and Backspace removes the armed chip. Answers whether a chip
+ * was found.
+ */
+function removeChipOf(root: Element, name: string): boolean {
+	const chip = [...root.querySelectorAll<HTMLElement>("[data-chip-id]")].find((each) =>
+		(each.textContent ?? "").includes(name),
+	);
+	if (chip === undefined) return false;
+	const prompt = chip.closest<HTMLElement>('[contenteditable="true"]');
+	if (prompt === null) return false;
+	const box = chip.getBoundingClientRect();
+	const at = {
+		bubbles: true,
+		cancelable: true,
+		button: 0,
+		clientX: box.left + box.width / 2,
+		clientY: box.top + box.height / 2,
+	};
+	chip.dispatchEvent(new PointerEvent("pointerdown", { ...at, pointerType: "mouse", isPrimary: true }));
+	chip.dispatchEvent(new MouseEvent("click", { ...at, detail: 1 }));
+	chip.dispatchEvent(new PointerEvent("pointerup", { ...at, pointerType: "mouse", isPrimary: true }));
+	prompt.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "Backspace", code: "Backspace", bubbles: true, cancelable: true }),
+	);
+	return true;
+}
+
 /** No composer panel found for a pasted file. */
 const NO_PANELS: ReadonlyMap<string, Element> = new Map();
 
@@ -341,6 +370,9 @@ export function PastePreview({ where }: ComposerButtonProps) {
 									onClick={(event) => {
 										event.preventDefault();
 										event.stopPropagation();
+										// The × takes the attachment out of the draft with its preview: the chip is removed as a
+										// person removes it (a press on it, then Backspace), and the preview goes with it.
+										removeChipOf(root ?? document.body, file.name);
 										update(key, (before) => before.filter((each) => each.id !== file.id));
 									}}
 									onMouseDown={(event) => {

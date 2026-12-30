@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Composer previews show on the start screen too (where the composer renders no `attach` part), and for files picked
+  with Attach or dropped on the view around the composer, not only pasted or dropped on the field.
+- A composer preview's × removes the attachment from the draft (its chip), not only the preview.
+
 ## [0.3.0]
 
 - **Sent messages' picture attachments**: a picture attached to a sent message (the `Upload › image.png` chip of a file
