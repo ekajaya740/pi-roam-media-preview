@@ -363,6 +363,7 @@
 	justify-content: safe center;
 	max-inline-size: 100%;
 	overflow: auto;
+	scrollbar-width: thin;
 }
 
 .diagram {
