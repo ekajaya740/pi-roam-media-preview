@@ -128,16 +128,6 @@
 	white-space: nowrap;
 }
 
-.more {
-	padding: 0;
-	border: 0;
-	background: none;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-	cursor: pointer;
-	text-decoration: underline;
-}
-
 .placeholder {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
