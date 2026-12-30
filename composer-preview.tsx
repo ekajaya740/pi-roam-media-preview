@@ -11,6 +11,7 @@ import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
 import { DescriptionIcon, SheetFrame, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
 import type { AttacherProps, ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import styles from "./media.module.css";
 import { messages } from "./messages.ts";
 import { kindOf, type PreviewKind } from "./preview-kind.ts";
@@ -202,7 +203,22 @@ export function PasteWatcher({ where }: AttacherProps) {
 	return <span hidden data-media-preview-watch="" ref={anchor} />;
 }
 
-/** The composer's `below` part: the pasted files' thumbnails (or file chips), and their preview sheet on a press. */
+/** No composer panel found for a pasted file. */
+const NO_PANELS: ReadonlyMap<string, Element> = new Map();
+
+/** Whether two panel maps name the same elements for the same files. */
+function samePanels(a: ReadonlyMap<string, Element>, b: ReadonlyMap<string, Element>): boolean {
+	if (a.size !== b.size) return false;
+	for (const [id, element] of a) if (b.get(id) !== element) return false;
+	return true;
+}
+
+/**
+ * The composer's `below` part: the pasted files' previews at the top left of the composer box (the panel holding the
+ * composer's chips, `[data-composer]`), through a portal into it, taking their space there (a square thumbnail for a
+ * picture, a small card for any other file); a press opens the file's preview sheet. Draws nothing in the row under the
+ * composer. A file's panel is the one whose field holds its chip ("Upload › name", or the file chip it lands as).
+ */
 export function PastePreview({ where }: ComposerButtonProps) {
 	const { t } = useMessages(messages);
 	const key = whereKey(where);
@@ -212,35 +228,89 @@ export function PastePreview({ where }: ComposerButtonProps) {
 	);
 	const sheet = useSheet();
 	const [shown, setShown] = useState<string | undefined>(undefined);
+	const [panels, setPanels] = useState<ReadonlyMap<string, Element>>(NO_PANELS);
+	// The composer panel each pasted file's chip stands in, found again as the field draws (the upload chip becomes the
+	// file's chip once it lands), a little after the DOM changes.
+	useEffect(() => {
+		if (files.length === 0) {
+			setPanels(NO_PANELS);
+			return;
+		}
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const find = () => {
+			timer = undefined;
+			const candidates = [...document.querySelectorAll("[data-composer]")];
+			const found = new Map<string, Element>();
+			for (const file of files) {
+				const panel = candidates.find((candidate) =>
+					[...candidate.querySelectorAll("[data-chip-kind]")].some((chip) =>
+						(chip.textContent ?? "").includes(file.name),
+					),
+				);
+				if (panel !== undefined) found.set(file.id, panel);
+			}
+			setPanels((before) => (samePanels(before, found) ? before : found));
+		};
+		const later = () => {
+			if (timer === undefined) timer = setTimeout(find, 80);
+		};
+		find();
+		const observer = new MutationObserver(later);
+		observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+		return () => {
+			if (timer !== undefined) clearTimeout(timer);
+			observer.disconnect();
+		};
+	}, [files]);
 	const selected = files.find((file) => file.id === shown);
 	const sheetOpen = sheet.isOpen("file");
-	if (files.length === 0) return null;
 	const open = (id: string) => {
 		setShown(id);
 		sheet.open("file");
 	};
+	// The files by the panel they show in: one row of previews at the top left of each.
+	const grouped = new Map<Element, Pasted[]>();
+	for (const file of files) {
+		const panel = panels.get(file.id);
+		if (panel === undefined) continue;
+		const list = grouped.get(panel);
+		if (list === undefined) grouped.set(panel, [file]);
+		else list.push(file);
+	}
 	return (
-		<div className={styles.pasted} data-media-preview-pasted="">
-			<span className={styles.srOnly}>{t("pasted")}</span>
-			{files.map((file) => (
-				<button
-					aria-label={t("pastedFile", file.name)}
-					className={styles.pastedItem}
-					data-media-preview-pasted-file={file.kind}
-					key={file.id}
-					onClick={() => open(file.id)}
-					type="button"
-				>
-					{file.kind === "image" && file.url !== undefined ? (
-						<img alt={file.name} className={styles.pastedThumb} src={file.url} />
-					) : (
-						<>
-							<DescriptionIcon />
-							<span className={styles.pastedName}>{file.name}</span>
-						</>
-					)}
-				</button>
-			))}
+		<>
+			{[...grouped].map(([panel, list]) =>
+				createPortal(
+					<div className={styles.composerThumbs} data-media-preview-thumbs="" key={list[0]!.id}>
+						{list.map((file) => (
+							<button
+								aria-label={t("pastedFile", file.name)}
+								className={styles.composerThumb}
+								data-media-preview-thumb={file.kind}
+								key={file.id}
+								onClick={(event) => {
+									event.preventDefault();
+									event.stopPropagation();
+									open(file.id);
+								}}
+								onMouseDown={(event) => event.stopPropagation()}
+								type="button"
+							>
+								{file.kind === "image" && file.url !== undefined ? (
+									<img alt="" className={styles.composerThumbImage} src={file.url} />
+								) : (
+									<>
+										<DescriptionIcon />
+										<span className={styles.composerThumbName}>{file.name}</span>
+									</>
+								)}
+							</button>
+						))}
+					</div>,
+					panel,
+					list[0]!.id,
+				),
+			)}
 			{sheetOpen && selected !== undefined ? (
 				<SheetFrame onClose={sheet.close} title={selected.name}>
 					<div className={styles.sheet} data-media-preview-pasted-sheet="">
@@ -280,6 +350,6 @@ export function PastePreview({ where }: ComposerButtonProps) {
 					</div>
 				</SheetFrame>
 			) : null}
-		</div>
+		</>
 	);
 }

@@ -213,52 +213,48 @@
 	font: var(--semantic-typography-ui-tertiary);
 }
 
-/* The composer's pasted files, under the field. */
-.pasted {
+/* The composer's pasted files: their previews at the top left of the composer box, in the panel's flex column. */
+.composerThumbs {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
-	gap: var(--semantic-dimension-space-gap-small);
+	gap: var(--semantic-dimension-space-gap-x-small);
+	order: -1;
+	align-self: flex-start;
+	max-inline-size: 100%;
 }
 
-.pastedItem {
+.composerThumb {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
-	max-inline-size: 14rem;
-	padding: var(--semantic-dimension-space-padding-small);
+	max-inline-size: 12rem;
+	padding: 0;
+	overflow: hidden;
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
-	cursor: pointer;
+	cursor: zoom-in;
 }
 
-.pastedThumb {
+.composerThumb[data-media-preview-thumb="image"] {
+	inline-size: 3rem;
+	block-size: 3rem;
+}
+
+.composerThumbImage {
 	display: block;
-	inline-size: 2.5rem;
-	block-size: 2.5rem;
-	border-radius: var(--semantic-dimension-radius-small);
+	inline-size: 100%;
+	block-size: 100%;
 	object-fit: cover;
 }
 
-.pastedName {
+.composerThumbName {
 	min-inline-size: 0;
+	padding-inline-end: var(--semantic-dimension-space-padding-x-small, 0.25rem);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.srOnly {
-	position: absolute;
-	inline-size: 1px;
-	block-size: 1px;
-	padding: 0;
-	margin: -1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-	border: 0;
 }
