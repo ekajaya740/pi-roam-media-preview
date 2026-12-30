@@ -1,4 +1,5 @@
-/* The preview cards in the transcript (`preview-card.tsx`) and the composer's pasted files (`composer-preview.tsx`). */
+/* The preview cards in the transcript (`preview-card.tsx`), the composer's pasted files (`composer-preview.tsx`) and the
+ * Mermaid drawings (`mermaid-view.tsx`). Tokens only; the page's CSP refuses inline styles. */
 
 .card {
 	display: flex;
@@ -6,17 +7,23 @@
 	gap: var(--semantic-dimension-space-gap-x-small);
 	inline-size: fit-content;
 	max-inline-size: min(100%, 26rem);
-	padding: var(--semantic-dimension-space-padding-small);
+	padding: var(--semantic-dimension-space-padding-medium);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
+	border-radius: var(--semantic-dimension-radius-medium);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 }
 
+.card[data-media-preview="audio"] {
+	inline-size: min(100%, 20rem);
+}
+
 .missing {
-	padding: var(--semantic-dimension-space-padding-small);
+	inline-size: fit-content;
+	max-inline-size: min(100%, 26rem);
+	padding: var(--semantic-dimension-space-padding-medium);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-small);
+	border-radius: var(--semantic-dimension-radius-medium);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 	overflow-wrap: anywhere;
@@ -26,6 +33,24 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	min-inline-size: 0;
+}
+
+.body audio {
+	inline-size: 100%;
+	min-inline-size: 0;
+}
+
+/* A picture's card while its bytes load: the box the thumbnail will take, so the transcript doesn't jump. */
+.card[data-media-preview="image"][data-media-preview-state="loading"] .body {
+	inline-size: 12rem;
+	block-size: 12rem;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-skeleton);
+}
+
+.card[data-media-preview="image"][data-media-preview-state="loading"] .body > * {
+	visibility: hidden;
 }
 
 .trigger {
@@ -33,17 +58,18 @@
 	max-inline-size: 100%;
 	padding: 0;
 	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
 	background: none;
 	cursor: zoom-in;
 }
 
 .thumbnail {
 	display: block;
-	inline-size: 12rem;
-	block-size: 12rem;
-	max-inline-size: 100%;
+	inline-size: auto;
+	block-size: auto;
+	max-inline-size: min(100%, 22rem);
+	max-block-size: 16rem;
 	border-radius: var(--semantic-dimension-radius-small);
-	object-fit: cover;
 }
 
 .video {
@@ -51,30 +77,6 @@
 	max-inline-size: 100%;
 	max-block-size: 16rem;
 	border-radius: var(--semantic-dimension-radius-small);
-}
-
-.snippet {
-	display: block;
-	max-inline-size: 100%;
-	max-block-size: 9rem;
-	padding: var(--semantic-dimension-space-padding-small);
-	overflow: hidden;
-	text-align: start;
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	color: var(--semantic-color-text-primary);
-	cursor: pointer;
-}
-
-.snippetText {
-	margin: 0;
-	max-inline-size: 22rem;
-	font: var(--semantic-typography-code-secondary);
-	white-space: pre;
-	overflow: hidden;
-	-webkit-user-select: text;
-	user-select: text;
 }
 
 .fileRow {
@@ -86,10 +88,17 @@
 	text-align: start;
 	border: 0;
 	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	background: var(--semantic-color-background-fill-ghost-neutral);
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 	cursor: pointer;
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+.fileRow > svg,
+.composerThumb > svg {
+	flex: none;
+	color: var(--semantic-color-icon-secondary);
 }
 
 .fileName {
@@ -100,37 +109,64 @@
 	white-space: nowrap;
 }
 
+/* The footer takes the card's width without widening it: the card's border hugs what it shows (a picture's own width),
+ * and the words wrap beneath it. */
 .foot {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: flex-start;
+	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
+	inline-size: 0;
+	min-inline-size: 100%;
 	font: var(--semantic-typography-ui-tertiary);
 	color: var(--semantic-color-text-secondary);
 }
 
-/* The name takes a row of its own: the chip keeps the whole name (truncated only past the card's width). */
 .name {
-	flex: 1 1 100%;
 	min-inline-size: 0;
 }
 
 .caption {
+	display: -webkit-box;
 	flex: 1 1 8rem;
 	min-inline-size: 0;
+	overflow: hidden;
 	color: var(--semantic-color-text-primary);
 	overflow-wrap: anywhere;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
 }
 
 .meta {
+	flex: none;
 	margin-inline-start: auto;
 	color: var(--semantic-color-text-secondary);
 	white-space: nowrap;
 }
 
+.more {
+	flex: none;
+	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
+	margin-inline-end: calc(var(--semantic-dimension-space-padding-x-small) * -1);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	cursor: pointer;
+	transition:
+		background-color var(--semantic-transition-feedback),
+		color var(--semantic-transition-feedback);
+}
+
 .placeholder {
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
+	overflow-wrap: anywhere;
+}
+
+.placeholder[data-media-preview-error] {
+	color: var(--semantic-color-text-negative);
 }
 
 /* The details sheet. */
@@ -205,7 +241,8 @@
 	font: var(--semantic-typography-ui-tertiary);
 }
 
-/* The composer's pasted files: their previews at the top left of the composer box, in the panel's flex column. */
+/* The composer's pasted files: their previews at the top left inside the composer's field box (`[data-composer-field]`,
+ * a flex column), taking their space there. */
 .composerThumbs {
 	display: flex;
 	flex-wrap: wrap;
@@ -220,8 +257,9 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-x-small);
+	min-block-size: 3rem;
 	max-inline-size: 12rem;
-	padding: 0;
+	padding: var(--semantic-dimension-space-padding-x-small) var(--semantic-dimension-space-padding-small);
 	overflow: hidden;
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 	border-radius: var(--semantic-dimension-radius-small);
@@ -229,11 +267,13 @@
 	color: var(--semantic-color-text-primary);
 	font: var(--semantic-typography-ui-secondary);
 	cursor: zoom-in;
+	transition: background-color var(--semantic-transition-feedback);
 }
 
 .composerThumb[data-media-preview-thumb="image"] {
 	inline-size: 3rem;
 	block-size: 3rem;
+	padding: 0;
 }
 
 .composerThumbImage {
@@ -245,47 +285,83 @@
 
 .composerThumbName {
 	min-inline-size: 0;
-	padding-inline-end: var(--semantic-dimension-space-padding-x-small, 0.25rem);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* Mermaid diagrams: a card's drawing (a press opens it larger) and the larger one in its details sheet. */
+/* Hover, press and focus on the plugin's own controls, as Elanor's own controls have them. */
+@media (hover: hover) {
+	.fileRow:hover,
+	.diagramButton:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+
+	.more:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+		color: var(--semantic-color-text-primary);
+	}
+
+	.composerThumb:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.fileRow:active,
+.diagramButton:active,
+.more:active,
+.composerThumb:active {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.trigger:focus-visible,
+.fileRow:focus-visible,
+.diagramButton:focus-visible,
+.more:focus-visible,
+.composerThumb:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
+	outline-offset: 0;
+}
+
+/* Mermaid diagrams: a card's drawing (a press opens the file in the sidebar) and the larger one in its details sheet.
+ * Diagrams keep their natural size and scroll in their box, rather than shrinking to an unreadable scale. */
 .diagramButton {
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: safe center;
 	max-inline-size: 100%;
 	padding: var(--semantic-dimension-space-padding-small);
-	overflow: auto;
+	overflow: hidden;
 	border: 0;
 	border-radius: var(--semantic-dimension-radius-small);
-	background: var(--semantic-color-background-fill-ghost-neutral-hover);
-	cursor: zoom-in;
+	background: var(--semantic-color-background-fill-ghost-neutral);
+	cursor: pointer;
+	transition: background-color var(--semantic-transition-feedback);
 }
 
 .diagram,
 .diagramLarge {
 	display: flex;
-	justify-content: center;
+	justify-content: safe center;
 	max-inline-size: 100%;
 	overflow: auto;
 }
 
-.diagram svg,
-.diagramLarge svg {
-	inline-size: auto;
-	block-size: auto;
-	max-inline-size: 100%;
-}
-
-.diagram svg {
+.diagram {
 	max-block-size: 16rem;
 }
 
-.diagramLarge svg {
+.diagramLarge {
 	max-block-size: 60vh;
+}
+
+.diagram svg,
+.diagramLarge svg {
+	flex: none;
+	inline-size: auto;
+	block-size: auto;
+	max-inline-size: none;
+	max-block-size: none;
 }
 
 /* A Mermaid file in the File pane (the right sidebar). */

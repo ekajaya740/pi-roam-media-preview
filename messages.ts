@@ -52,7 +52,7 @@ export const messages = mediaPreviewPlugin.messages({
 		pathRow: "Path",
 		dimensions: (width: number, height: number) => `${width} × ${height} px`,
 		size: (bytes: number) => formatBytes(bytes),
-		openHint: "Press the name to open the file in the File pane.",
+		openHint: "Select the path to open the file in the File pane.",
 		open: "Open",
 		// The composer's pasted files, under the field.
 		pasted: "Pasted files",

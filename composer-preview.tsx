@@ -8,12 +8,20 @@
 // (the upload's or the mention's the upload landed as), and goes when the draft is sent or the chip removed.
 
 import type { MentionWhere } from "@earendil-works/pi-roam/v1/mentions";
-import { DescriptionIcon, SheetFrame, useMessages, useSheet } from "@earendil-works/pi-roam/v1/web";
+import {
+	CodeText,
+	codeLanguage,
+	DescriptionIcon,
+	SheetFrame,
+	useMessages,
+	useSheet,
+} from "@earendil-works/pi-roam/v1/web";
 import type { AttacherProps, ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import styles from "./media.module.css";
 import { messages } from "./messages.ts";
+import { kindKey } from "./preview-card.tsx";
 import { kindOf, type PreviewKind } from "./preview-kind.ts";
 
 /** A file pasted or dropped into a composer, as its preview shows it. */
@@ -239,7 +247,7 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const find = () => {
 			timer = undefined;
-			const candidates = [...document.querySelectorAll("[data-composer]")];
+			const candidates = [...document.querySelectorAll("[data-composer-field]")];
 			const found = new Map<string, Element>();
 			for (const file of files) {
 				const panel = candidates.find((candidate) =>
@@ -293,7 +301,12 @@ export function PastePreview({ where }: ComposerButtonProps) {
 									event.stopPropagation();
 									open(file.id);
 								}}
-								onMouseDown={(event) => event.stopPropagation()}
+								onMouseDown={(event) => {
+									// Keep the focus in the field (a phone's keyboard stays up), as the composer's own controls do.
+									event.preventDefault();
+									event.stopPropagation();
+								}}
+								title={file.name}
 								type="button"
 							>
 								{file.kind === "image" && file.url !== undefined ? (
@@ -334,18 +347,22 @@ export function PastePreview({ where }: ComposerButtonProps) {
 						) : null}
 						{selected.text !== undefined ? (
 							<pre className={styles.sheetText} data-media-preview-sheet-text="">
-								{selected.text}
+								<CodeText code={selected.text} language={codeLanguage(selected.name)} />
 							</pre>
-						) : null}
+						) : selected.kind === "text" || selected.kind === "markdown" || selected.kind === "mermaid" ? (
+							<span className={styles.placeholder} data-media-preview-loading="">
+								{t("loading")}
+							</span>
+						) : selected.kind === "image" || selected.kind === "audio" || selected.kind === "video" ? null : (
+							<span className={styles.placeholder} data-media-preview-empty="">
+								{t("empty")}
+							</span>
+						)}
 						<dl className={styles.details}>
+							<dt>{t("kindRow")}</dt>
+							<dd>{t(kindKey(selected.kind))}</dd>
 							<dt>{t("sizeRow")}</dt>
 							<dd>{t("size", selected.size)}</dd>
-							{selected.type === "" ? null : (
-								<>
-									<dt>{t("kindRow")}</dt>
-									<dd>{selected.type}</dd>
-								</>
-							)}
 						</dl>
 					</div>
 				</SheetFrame>

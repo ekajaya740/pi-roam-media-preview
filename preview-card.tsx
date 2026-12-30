@@ -5,7 +5,7 @@
 // reader (so what a reader may reach is checked there); the call keeps no copy of them. The file's name is the
 // transcript's path chip (`PathChip`), opening the file in the File pane as an answer's path does.
 
-import { Button, ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
+import { ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { type Context, formatBytes, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import {
@@ -245,7 +245,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 						<button
 							className={styles.diagramButton}
 							data-media-preview-body=""
-							key={block}
+							key={`${index}-${block.slice(0, 32)}`}
 							onClick={openFile}
 							type="button"
 						>
@@ -254,7 +254,9 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					))}
 					<button className={styles.fileRow} data-media-preview-body="" onClick={openFile} type="button">
 						<DescriptionIcon />
-						<span className={styles.fileName}>{preview.name}</span>
+						<span className={styles.fileName} title={preview.name}>
+							{preview.name}
+						</span>
 						<span className={styles.meta}>{meta}</span>
 					</button>
 				</>
@@ -270,17 +272,17 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 						{preview.caption}
 					</span>
 				)}
-				<span className={styles.meta}>{meta}</span>
+				{fileKind ? null : <span className={styles.meta}>{meta}</span>}
 				{preview.kind === "image" || preview.kind === "audio" || preview.kind === "video" ? (
-					<Button
+					<button
 						aria-label={t("showDetails", preview.name)}
+						className={styles.more}
 						data-media-preview-expand=""
-						density="compact"
-						hierarchy="tertiary"
 						onClick={openDetails}
+						type="button"
 					>
 						{t("details")}
-					</Button>
+					</button>
 				) : null}
 			</footer>
 			{preview.kind === "image" ? (
@@ -298,7 +300,9 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					</ImageViewer.Popup>
 				</ImageViewer.Root>
 			) : null}
-			{detailsOpen ? <PreviewSheet load={load} onClose={sheet.close} preview={preview} /> : null}
+			{detailsOpen ? (
+				<PreviewSheet canOpen={side !== undefined} load={load} onClose={sheet.close} preview={preview} />
+			) : null}
 		</article>
 	);
 }
@@ -349,6 +353,43 @@ function usePreviewLoad(session: SessionId, preview: PreviewShown): Load {
 	return load;
 }
 
+/** What a picture's load gives: its blob URL (released by `release`) and its size in pixels. */
+export type LoadedPicture = {
+	readonly src: string;
+	readonly width: number;
+	readonly height: number;
+	readonly release: () => void;
+};
+
+/**
+ * A picture file's bytes read through `files` as the reader: a blob URL of them, decoded for its size, released by
+ * `release`. Shared by the preview card and a sent message's picture thumbnail (`sent-preview.tsx`).
+ */
+export async function loadPicture(
+	files: PlainAccess<typeof Files>,
+	path: string,
+	ctx: Context,
+): Promise<LoadedPicture> {
+	const { url } = await files.download({ path, lasts: "once" }, ctx);
+	const response = await fetch(url, { signal: ctx.abortSignal });
+	if (!response.ok) throw new Error(`the download answered ${response.status}`);
+	const src = URL.createObjectURL(await response.blob());
+	const decoded = new Image();
+	decoded.src = src;
+	try {
+		await decoded.decode();
+	} catch {
+		URL.revokeObjectURL(src);
+		throw new Error("the browser can't decode this picture");
+	}
+	return {
+		src,
+		width: decoded.naturalWidth,
+		height: decoded.naturalHeight,
+		release: () => URL.revokeObjectURL(src),
+	};
+}
+
 /** What the card loads of its file: the bytes of a picture (a blob URL, released by `release`), its text, or a player's address. */
 async function loadPreview(
 	files: PlainAccess<typeof Files>,
@@ -358,21 +399,10 @@ async function loadPreview(
 ): Promise<{ readonly value: Loaded; readonly release?: () => void }> {
 	switch (kind) {
 		case "image": {
-			const { url } = await files.download({ path, lasts: "once" }, ctx);
-			const response = await fetch(url, { signal: ctx.abortSignal });
-			if (!response.ok) throw new Error(`the download answered ${response.status}`);
-			const src = URL.createObjectURL(await response.blob());
-			const decoded = new Image();
-			decoded.src = src;
-			try {
-				await decoded.decode();
-			} catch {
-				URL.revokeObjectURL(src);
-				throw new Error("the browser can't decode this picture");
-			}
+			const picture = await loadPicture(files, path, ctx);
 			return {
-				value: { kind: "image", src, width: decoded.naturalWidth, height: decoded.naturalHeight },
-				release: () => URL.revokeObjectURL(src),
+				value: { kind: "image", src: picture.src, width: picture.width, height: picture.height },
+				release: picture.release,
 			};
 		}
 		case "text":
@@ -408,8 +438,14 @@ function Placeholder({ load }: { readonly load: Load }) {
 }
 
 /** The file's details (and, for text and pictures, a larger look) in a sheet of the page, Back closing it. */
-function PreviewSheet(props: { readonly preview: PreviewShown; readonly load: Load; readonly onClose: () => void }) {
-	const { preview, load, onClose } = props;
+function PreviewSheet(props: {
+	readonly preview: PreviewShown;
+	readonly load: Load;
+	readonly onClose: () => void;
+	/** Whether the session has a side area, where the file opens: the hint only where a press can do that. */
+	readonly canOpen: boolean;
+}) {
+	const { preview, load, onClose, canOpen } = props;
 	const { t } = useMessages(messages);
 	const image = load.kind === "ready" && load.value.kind === "image" ? load.value : undefined;
 	const media = load.kind === "ready" && load.value.kind === "media" ? load.value : undefined;
@@ -421,7 +457,12 @@ function PreviewSheet(props: { readonly preview: PreviewShown; readonly load: Lo
 			<div className={styles.sheet} data-media-preview-sheet="">
 				{mermaid === undefined ? null : <MermaidDiagram label={preview.name} large text={mermaid} />}
 				{blocks.map((block, index) => (
-					<MermaidDiagram key={block} label={`${preview.name} ${index + 1}`} large text={block} />
+					<MermaidDiagram
+						key={`${index}-${block.slice(0, 32)}`}
+						label={`${preview.name} ${index + 1}`}
+						large
+						text={block}
+					/>
 				))}
 				{image === undefined ? null : (
 					<img
@@ -468,14 +509,14 @@ function PreviewSheet(props: { readonly preview: PreviewShown; readonly load: Lo
 						<PathChip label={preview.path} path={preview.path} />
 					</dd>
 				</dl>
-				<p className={styles.hint}>{t("openHint")}</p>
+				{canOpen ? <p className={styles.hint}>{t("openHint")}</p> : null}
 			</div>
 		</SheetFrame>
 	);
 }
 
 /** The message key of a preview's kind. */
-function kindKey(
+export function kindKey(
 	kind: PreviewKind,
 ): "kindImage" | "kindMermaid" | "kindMarkdown" | "kindText" | "kindPdf" | "kindAudio" | "kindVideo" | "kindFile" {
 	switch (kind) {
