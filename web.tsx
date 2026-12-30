@@ -4,10 +4,12 @@
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { CheckRow, ImageIcon } from "@earendil-works/pi-roam/v1/web";
+import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { PastePreview, PasteWatcher } from "./composer-preview.tsx";
 import { PREVIEW_SWITCHES, PREVIEW_TOOL, PreviewToolsKind } from "./contract.ts";
+import { MERMAID_VIEWER } from "./mermaid-file-viewer.tsx";
 import { messages } from "./messages.ts";
 import { mediaPreviewPlugin } from "./plugin.ts";
 import { PREVIEW_CARD } from "./preview-card.tsx";
@@ -26,6 +28,8 @@ export default defineFacet((_host, self) => {
 		},
 	});
 	toolCard(self, PREVIEW_TOOL, PREVIEW_CARD);
+	// A Mermaid file in the File pane (the right sidebar) draws as its diagram.
+	fileViewer(self, MERMAID_VIEWER);
 	// Files pasted or dropped into a composer: a watcher (`attach`, which attaches nothing itself) and the previews
 	// under the field (`below`).
 	composerPart(self, { slot: "attach", part: mediaPreviewPlugin.id("paste-watch"), component: PasteWatcher });

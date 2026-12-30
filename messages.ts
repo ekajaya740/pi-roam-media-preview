@@ -22,6 +22,7 @@ export const messages = mediaPreviewPlugin.messages({
 			`${place === "first" ? "Showed" : "showed"} ${count} ${count === 1 ? "file" : "files"}`,
 		// A preview's kind, as its card's details say it.
 		kindImage: "Image",
+		kindMermaid: "Mermaid",
 		kindMarkdown: "Markdown",
 		kindText: "Text",
 		kindPdf: "PDF",
@@ -39,6 +40,8 @@ export const messages = mediaPreviewPlugin.messages({
 		loading: "Loading preview…",
 		failed: "The preview can't be shown here.",
 		empty: "Nothing to preview here.",
+		diagramDrawing: "Drawing the diagram…",
+		diagramFailed: "The diagram can't be drawn here.",
 		tooLarge: "The file is too large to show here.",
 		notText: "The file is not text this page can show.",
 		// The details sheet: its rows' names.

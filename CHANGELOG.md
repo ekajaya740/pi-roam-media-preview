@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
-- Mermaid previews: diagrams drawn inline in the chat (`.mmd` / `.mermaid` files and ` ```mermaid ` blocks in Markdown).
-- Previews inline in the chat for images, video, sound and HTML widgets, with Open in the side pane kept.
+- Previews inline in the chat for HTML widgets, with Open in the side pane kept.
+
+## [0.2.0]
+
+- **Mermaid preview**: `.mmd` / `.mermaid` files draw as their diagram inline in the chat (mermaid.js bundled, strict
+  security level, colored for the light or dark theme), and ` ```mermaid ` blocks inside a Markdown file draw above
+  its row. A press opens the file in the right sidebar, where the File pane's Mermaid viewer draws it larger (the text
+  viewer shows the source); a diagram mermaid refuses says so in place.
+- Mermaid's CSS goes in a constructable stylesheet and its inline styles become rules there (the page's CSP refuses
+  inline styles), and labels are measured with the theme font, so diagrams draw correctly on the page.
 
 ## [0.1.1]
 

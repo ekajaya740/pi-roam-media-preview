@@ -258,3 +258,48 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* Mermaid diagrams: a card's drawing (a press opens it larger) and the larger one in its details sheet. */
+.diagramButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	max-inline-size: 100%;
+	padding: var(--semantic-dimension-space-padding-small);
+	overflow: auto;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	cursor: zoom-in;
+}
+
+.diagram,
+.diagramLarge {
+	display: flex;
+	justify-content: center;
+	max-inline-size: 100%;
+	overflow: auto;
+}
+
+.diagram svg,
+.diagramLarge svg {
+	inline-size: auto;
+	block-size: auto;
+	max-inline-size: 100%;
+}
+
+.diagram svg {
+	max-block-size: 16rem;
+}
+
+.diagramLarge svg {
+	max-block-size: 60vh;
+}
+
+/* A Mermaid file in the File pane (the right sidebar). */
+.viewerDiagram {
+	display: flex;
+	justify-content: center;
+	padding: var(--semantic-dimension-space-padding-medium);
+	overflow: auto;
+}

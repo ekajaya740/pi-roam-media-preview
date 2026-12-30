@@ -23,6 +23,8 @@ it("classifies by magic bytes whatever the name says", () => {
 it("classifies by extension when the bytes say nothing", () => {
 	assert.deepEqual(kindOf("diagram.svg", undefined), { kind: "image", mime: "image/svg+xml" });
 	assert.deepEqual(kindOf("notes.md", undefined), { kind: "markdown", mime: "text/markdown" });
+	assert.deepEqual(kindOf("flow.mmd", undefined), { kind: "mermaid", mime: "text/plain" });
+	assert.deepEqual(kindOf("flow.mermaid", undefined), { kind: "mermaid", mime: "text/plain" });
 	assert.deepEqual(kindOf("clip.mp4", undefined), { kind: "video", mime: "video/mp4" });
 	assert.deepEqual(kindOf("voice.ogg", undefined), { kind: "audio", mime: "audio/ogg" });
 	assert.deepEqual(kindOf("report.pdf", undefined), { kind: "pdf", mime: "application/pdf" });

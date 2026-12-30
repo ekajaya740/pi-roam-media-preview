@@ -30,6 +30,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import styles from "./media.module.css";
+import { MermaidDiagram, mermaidBlocksOf } from "./mermaid-view.tsx";
 import { messages } from "./messages.ts";
 import type { PreviewShown } from "./preview-data.ts";
 import { PREVIEW_KINDS, type PreviewKind } from "./preview-kind.ts";
@@ -149,7 +150,8 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 	);
 	const fileKind =
 		preview.kind === "markdown" || preview.kind === "text" || preview.kind === "pdf" || preview.kind === "file";
-	const openFile = fileKind && side !== undefined ? openSide : openDetails;
+	// A Mermaid diagram opens its file in the sidebar too (the File pane draws it with this plugin's viewer).
+	const openFile = (fileKind || preview.kind === "mermaid") && side !== undefined ? openSide : openDetails;
 	const pictures = useMemo<readonly ImageViewerItem[]>(
 		() =>
 			load.kind === "ready" && load.value.kind === "image"
@@ -167,6 +169,11 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 	);
 	const kindLabel = t(kindKey(preview.kind));
 	const meta = t("meta", kindLabel, t("size", preview.size));
+	// A Markdown file's ```mermaid blocks, drawn above its row (the row still opens the file in the right sidebar).
+	const diagrams =
+		preview.kind === "markdown" && load.kind === "ready" && load.value.kind === "text"
+			? mermaidBlocksOf(load.value.text)
+			: [];
 	return (
 		<article className={styles.card} data-media-preview={preview.kind} data-media-preview-state={load.kind}>
 			{preview.kind === "image" ? (
@@ -192,6 +199,14 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 						<Placeholder load={load} />
 					)}
 				</div>
+			) : preview.kind === "mermaid" ? (
+				<button className={styles.diagramButton} data-media-preview-body="" onClick={openFile} type="button">
+					{load.kind === "ready" && load.value.kind === "text" ? (
+						<MermaidDiagram label={preview.name} text={load.value.text} />
+					) : (
+						<Placeholder load={load} />
+					)}
+				</button>
 			) : preview.kind === "audio" ? (
 				<div className={styles.body} data-media-preview-body="">
 					{load.kind === "ready" && load.value.kind === "media" ? (
@@ -225,11 +240,24 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					)}
 				</div>
 			) : (
-				<button className={styles.fileRow} data-media-preview-body="" onClick={openFile} type="button">
-					<DescriptionIcon />
-					<span className={styles.fileName}>{preview.name}</span>
-					<span className={styles.meta}>{meta}</span>
-				</button>
+				<>
+					{diagrams.map((block, index) => (
+						<button
+							className={styles.diagramButton}
+							data-media-preview-body=""
+							key={block}
+							onClick={openFile}
+							type="button"
+						>
+							<MermaidDiagram label={`${preview.name} ${index + 1}`} text={block} />
+						</button>
+					))}
+					<button className={styles.fileRow} data-media-preview-body="" onClick={openFile} type="button">
+						<DescriptionIcon />
+						<span className={styles.fileName}>{preview.name}</span>
+						<span className={styles.meta}>{meta}</span>
+					</button>
+				</>
 			)}
 			<footer className={styles.foot}>
 				{fileKind ? null : (
@@ -243,7 +271,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					</span>
 				)}
 				<span className={styles.meta}>{meta}</span>
-				{fileKind ? null : (
+				{preview.kind === "image" || preview.kind === "audio" || preview.kind === "video" ? (
 					<button
 						aria-label={t("showDetails", preview.name)}
 						className={styles.more}
@@ -253,7 +281,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 					>
 						{t("details")}
 					</button>
-				)}
+				) : null}
 			</footer>
 			{preview.kind === "image" ? (
 				<ImageViewer.Root
@@ -348,7 +376,8 @@ async function loadPreview(
 			};
 		}
 		case "text":
-		case "markdown": {
+		case "markdown":
+		case "mermaid": {
 			const content = await files.read({ path }, ctx);
 			if (content.kind !== "text") throw new Error("the file is too large or not text");
 			return { value: { kind: "text", text: content.text } };
@@ -385,9 +414,15 @@ function PreviewSheet(props: { readonly preview: PreviewShown; readonly load: Lo
 	const image = load.kind === "ready" && load.value.kind === "image" ? load.value : undefined;
 	const media = load.kind === "ready" && load.value.kind === "media" ? load.value : undefined;
 	const text = load.kind === "ready" && load.value.kind === "text" ? load.value.text : undefined;
+	const mermaid = preview.kind === "mermaid" ? text : undefined;
+	const blocks = preview.kind === "markdown" && text !== undefined ? mermaidBlocksOf(text) : [];
 	return (
 		<SheetFrame onClose={onClose} title={preview.name}>
 			<div className={styles.sheet} data-media-preview-sheet="">
+				{mermaid === undefined ? null : <MermaidDiagram label={preview.name} large text={mermaid} />}
+				{blocks.map((block, index) => (
+					<MermaidDiagram key={block} label={`${preview.name} ${index + 1}`} large text={block} />
+				))}
 				{image === undefined ? null : (
 					<img
 						alt={preview.name}
@@ -442,10 +477,12 @@ function PreviewSheet(props: { readonly preview: PreviewShown; readonly load: Lo
 /** The message key of a preview's kind. */
 function kindKey(
 	kind: PreviewKind,
-): "kindImage" | "kindMarkdown" | "kindText" | "kindPdf" | "kindAudio" | "kindVideo" | "kindFile" {
+): "kindImage" | "kindMermaid" | "kindMarkdown" | "kindText" | "kindPdf" | "kindAudio" | "kindVideo" | "kindFile" {
 	switch (kind) {
 		case "image":
 			return "kindImage";
+		case "mermaid":
+			return "kindMermaid";
 		case "markdown":
 			return "kindMarkdown";
 		case "text":

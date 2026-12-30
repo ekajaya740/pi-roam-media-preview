@@ -3,7 +3,7 @@
 // Browser and worker safe: no imports.
 
 /** The kinds a preview draws differently, in the order Settings lists them. */
-export const PREVIEW_KINDS = ["image", "markdown", "text", "pdf", "audio", "video", "file"] as const;
+export const PREVIEW_KINDS = ["image", "mermaid", "markdown", "text", "pdf", "audio", "video", "file"] as const;
 
 /** A preview's kind (one of `PREVIEW_KINDS`). */
 export type PreviewKind = (typeof PREVIEW_KINDS)[number];
@@ -49,6 +49,9 @@ const VIDEO_MIME: Readonly<Record<string, string>> = {
 
 /** Markdown's extensions. */
 const MARKDOWN_EXT = new Set(["md", "markdown", "mdx"]);
+
+/** Mermaid's extensions: a diagram drawn in the chat. */
+const MERMAID_EXT = new Set(["mmd", "mermaid"]);
 
 /** Extensions of text when no byte could be read to tell. */
 const TEXT_EXT = new Set([
@@ -131,6 +134,7 @@ export function kindOf(name: string, head: Uint8Array | undefined): PreviewFileK
 	if (audio !== undefined) return { kind: "audio", mime: audio };
 	const video = VIDEO_MIME[ext];
 	if (video !== undefined) return { kind: "video", mime: video };
+	if (MERMAID_EXT.has(ext)) return { kind: "mermaid", mime: "text/plain" };
 	if (MARKDOWN_EXT.has(ext)) return { kind: "markdown", mime: "text/markdown" };
 	if (head !== undefined ? isText(head) : TEXT_EXT.has(ext)) return { kind: "text", mime: "text/plain" };
 	return { kind: "file" };

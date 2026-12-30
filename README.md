@@ -12,19 +12,19 @@ pasted into the composer.
   - **Markdown, text, PDF and other files** show a compact file row in the chat; pressing it opens the file in the
     right sidebar (the File pane beside the conversation), with its viewers. Where a session has no side area, the
     press opens a details sheet instead.
+  - **Mermaid** (`.mmd` / `.mermaid` files, and ` ```mermaid ` blocks inside a Markdown file) draw as their diagram
+    inline in the chat; pressing the diagram opens the file in the right sidebar, where this plugin's Mermaid viewer
+    in the File pane draws it larger (the text viewer shows the source).
 - **The card reads the file live** through the files plugin's `Files` as the reader, so what a reader may reach is
   checked there (Use reaches the machine, Read only the place's folders and its uploads). The call keeps the file's
   path, kind, size and caption — no copy of its bytes.
 - **Files pasted or dropped into the composer** show a thumbnail (or a file chip) under the field until the message is
   sent or the file's chip leaves the draft; a press opens their preview in a sheet. The files plugin still uploads them.
 
-## Next milestone (0.2)
+## Next milestone
 
-- **Mermaid preview**: render Mermaid diagrams (`.mmd` / `.mermaid` files, and ` ```mermaid ` blocks inside a Markdown
-  preview) as a drawn diagram card inline in the chat, a press opening it larger.
-- **Inline first in the chat, side pane kept**: previews show inline in the conversation — Mermaid diagrams, images,
-  video, sound, HTML widgets — not (only) opened beside it in the side pane; every one keeps an "Open in the side pane"
-  action so the side-by-side look stays one press away.
+- **Inline first in the chat, side pane kept** for HTML widgets: show a widget's page inline in the conversation (as
+  the other previews are), with an "Open in the side pane" action so the side-by-side look stays one press away.
 
 ## Develop
 
