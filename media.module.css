@@ -76,18 +76,6 @@
 	outline-offset: calc(var(--semantic-dimension-border-width-default) * -1);
 }
 
-:global(html[data-color-scheme="dark"]) .thumbnail,
-:global(html[data-color-scheme="dark"]) .sheetImage {
-	outline-color: oklch(1 0 0 / 0.1);
-}
-
-@media (prefers-color-scheme: dark) {
-	:global(html:not([data-color-scheme="light"])) .thumbnail,
-	:global(html:not([data-color-scheme="light"])) .sheetImage {
-		outline-color: oklch(1 0 0 / 0.1);
-	}
-}
-
 .video {
 	display: block;
 	max-inline-size: 100%;
@@ -130,7 +118,7 @@
 .foot {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	inline-size: 0;
 	min-inline-size: 100%;
@@ -138,7 +126,9 @@
 	color: var(--semantic-color-text-secondary);
 }
 
+/* The name takes a row of its own: the chip keeps the whole name (truncated only past the card's width). */
 .name {
+	flex: 1 1 100%;
 	min-inline-size: 0;
 }
 
@@ -158,21 +148,6 @@
 	margin-inline-start: auto;
 	color: var(--semantic-color-text-secondary);
 	white-space: nowrap;
-}
-
-.more {
-	flex: none;
-	padding: var(--semantic-dimension-space-padding-xx-small) var(--semantic-dimension-space-padding-x-small);
-	margin-inline-end: calc(var(--semantic-dimension-space-padding-x-small) * -1);
-	border: 0;
-	border-radius: var(--semantic-dimension-radius-small);
-	background: none;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-	cursor: pointer;
-	transition:
-		background-color var(--semantic-transition-feedback),
-		color var(--semantic-transition-feedback);
 }
 
 .placeholder {
@@ -354,11 +329,6 @@
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
 
-	.more:hover {
-		background: var(--semantic-color-background-fill-ghost-neutral-hover);
-		color: var(--semantic-color-text-primary);
-	}
-
 	.composerThumb:hover {
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
@@ -366,7 +336,6 @@
 
 .fileRow:active,
 .diagramButton:active,
-.more:active,
 .composerThumb:active {
 	background: var(--semantic-color-background-fill-ghost-neutral-active);
 }
@@ -374,7 +343,6 @@
 .trigger:focus-visible,
 .fileRow:focus-visible,
 .diagramButton:focus-visible,
-.more:focus-visible,
 .composerThumb:focus-visible {
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-halo);
 	outline-offset: 0;
@@ -428,4 +396,17 @@
 	justify-content: center;
 	padding: var(--semantic-dimension-space-padding-medium);
 	overflow: auto;
+}
+
+/* The pictures' outline in the dark theme (after the pictures' own rules, so the outline colour wins). */
+:root[data-color-scheme="dark"] .thumbnail,
+:root[data-color-scheme="dark"] .sheetImage {
+	outline-color: oklch(1 0 0 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-color-scheme]) .thumbnail,
+	:root:not([data-color-scheme]) .sheetImage {
+		outline-color: oklch(1 0 0 / 0.1);
+	}
 }
