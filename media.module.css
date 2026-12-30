@@ -395,12 +395,17 @@
 	max-block-size: none;
 }
 
-/* A Mermaid file in the File pane (the right sidebar). */
+/* A Mermaid file in the File pane (the right sidebar): the pane scrolls already, so one scroller only. */
 .viewerDiagram {
 	display: flex;
-	justify-content: center;
+	justify-content: safe center;
 	padding: var(--semantic-dimension-space-padding-medium);
 	overflow: auto;
+}
+
+.viewerDiagram .diagramLarge {
+	max-block-size: none;
+	overflow: visible;
 }
 
 /* The pictures' outline in the dark theme (after the pictures' own rules, so the outline colour wins). */
