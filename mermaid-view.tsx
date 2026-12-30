@@ -26,6 +26,31 @@ function isDark(): boolean {
 	return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+/** The page's dark theme, followed: `data-color-scheme` on the root, else the device's colour scheme. */
+function useDark(): boolean {
+	const [dark, setDark] = useState(isDark);
+	useEffect(() => {
+		const update = () => setDark(isDark());
+		const observer = new MutationObserver(update);
+		observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-color-scheme"] });
+		const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : undefined;
+		media?.addEventListener("change", update);
+		return () => {
+			observer.disconnect();
+			media?.removeEventListener("change", update);
+		};
+	}, []);
+	return dark;
+}
+
+/** Runs mermaid's draws one at a time: `initialize` and `render` work on the library's one global state. */
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(work: () => Promise<T>): Promise<T> {
+	const next = queue.then(work, work);
+	queue = next.catch(() => {});
+	return next;
+}
+
 /** What a drawing came to: drawing, drawn (its SVG text and the stylesheet its CSS is in), or failed. */
 type Drawn =
 	| { readonly kind: "drawing" }
@@ -39,6 +64,7 @@ type Drawn =
 export function MermaidDiagram(props: { readonly text: string; readonly label: string; readonly large?: boolean }) {
 	const { text, label, large = false } = props;
 	const { t } = useMessages(messages);
+	const dark = useDark();
 	const [drawn, setDrawn] = useState<Drawn>({ kind: "drawing" });
 	useEffect(() => {
 		let live = true;
@@ -46,7 +72,8 @@ export function MermaidDiagram(props: { readonly text: string; readonly label: s
 		setDrawn({ kind: "drawing" });
 		drawings += 1;
 		const id = `media-preview-mermaid-${drawings}`;
-		void (async () => {
+		void enqueue(async () => {
+			if (!live) return;
 			// The theme's base font, scoped to this drawing's ids, while mermaid measures its labels: the page's CSP
 			// refuses mermaid's own inline styles, so without it labels are measured in the browser's default font (and
 			// drawn clipped).
@@ -56,7 +83,7 @@ export function MermaidDiagram(props: { readonly text: string; readonly label: s
 				mermaid.initialize({
 					startOnLoad: false,
 					securityLevel: "strict",
-					theme: isDark() ? "dark" : "default",
+					theme: dark ? "dark" : "default",
 					// SVG text labels, measured with the font above, rather than HTML labels in foreignObjects.
 					flowchart: { htmlLabels: false },
 					class: { htmlLabels: false },
@@ -76,16 +103,16 @@ export function MermaidDiagram(props: { readonly text: string; readonly label: s
 				if (pre !== undefined)
 					document.adoptedStyleSheets = document.adoptedStyleSheets.filter((each) => each !== pre);
 			}
-		})();
+		});
 		return () => {
 			live = false;
 			if (sheet !== undefined)
 				document.adoptedStyleSheets = document.adoptedStyleSheets.filter((each) => each !== sheet);
 		};
-	}, [text]);
+	}, [text, dark]);
 	if (drawn.kind === "drawn") {
 		return (
-			<div
+			<span
 				aria-label={label}
 				className={large ? styles.diagramLarge : styles.diagram}
 				data-media-preview-mermaid="drawn"
