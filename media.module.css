@@ -9,7 +9,8 @@
 	max-inline-size: min(100%, 26rem);
 	padding: var(--semantic-dimension-space-padding-medium);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-medium);
+	/* Concentric with the picture inside: radius-small (3px) + padding-medium (8px) + border (1px) = 12px (radius-large). */
+	border-radius: var(--semantic-dimension-radius-large);
 	background: var(--semantic-color-background-canvas);
 	color: var(--semantic-color-text-primary);
 }
@@ -23,7 +24,7 @@
 	max-inline-size: min(100%, 26rem);
 	padding: var(--semantic-dimension-space-padding-medium);
 	border: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-	border-radius: var(--semantic-dimension-radius-medium);
+	border-radius: var(--semantic-dimension-radius-large);
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-secondary);
 	overflow-wrap: anywhere;
