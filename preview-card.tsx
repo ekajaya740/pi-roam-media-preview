@@ -9,6 +9,7 @@ import { Button, ImageViewer, type ImageViewerItem } from "@earendil-works/elano
 import { type Context, formatBytes, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import {
+	ChevronRightIcon,
 	CodeText,
 	codeLanguage,
 	DescriptionIcon,
@@ -288,6 +289,7 @@ function PreviewCard({ preview, session }: { readonly preview: PreviewShown; rea
 							{preview.name}
 						</span>
 						<span className={styles.meta}>{meta}</span>
+						<ChevronRightIcon className={styles.rowChevron} />
 					</button>
 				</>
 			)}
