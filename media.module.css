@@ -45,7 +45,7 @@
 /* A picture's card while its bytes load: the box the thumbnail will take, so the transcript doesn't jump. */
 .card[data-media-preview="image"][data-media-preview-state="loading"] .body {
 	inline-size: 12rem;
-	block-size: 12rem;
+	block-size: 9rem;
 	border-radius: var(--semantic-dimension-radius-small);
 	background: var(--semantic-color-background-skeleton);
 }
