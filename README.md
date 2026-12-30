@@ -1,0 +1,40 @@
+# Media Preview
+
+Image and file previews in Pi Roam chats: a preview card for images and files an agent shows, and previews of files
+pasted into the composer.
+
+## What it does
+
+- **The preview tool** (`ekajaya__media_preview__tools__preview`, in the `ekajaya__media_preview__tools` namespace,
+  switched on in Settings): an agent calls `preview({ path, caption? })` to show the person a file in the chat.
+  - **Images** show a square thumbnail in the chat (a press opens them full screen, with download); **sound and video**
+    play in their players. A **Details** press opens a sheet with the file's kind, size, dimensions and path.
+  - **Markdown, text, PDF and other files** show a compact file row in the chat; pressing it opens the file in the
+    right sidebar (the File pane beside the conversation), with its viewers. Where a session has no side area, the
+    press opens a details sheet instead.
+- **The card reads the file live** through the files plugin's `Files` as the reader, so what a reader may reach is
+  checked there (Use reaches the machine, Read only the place's folders and its uploads). The call keeps the file's
+  path, kind, size and caption — no copy of its bytes.
+- **Files pasted or dropped into the composer** show a thumbnail (or a file chip) under the field until the message is
+  sent or the file's chip leaves the draft; a press opens their preview in a sheet. The files plugin still uploads them.
+
+## Next milestone (0.2)
+
+- **Mermaid preview**: render Mermaid diagrams (`.mmd` / `.mermaid` files, and ` ```mermaid ` blocks inside a Markdown
+  preview) as a drawn diagram card inline in the chat, a press opening it larger.
+- **Inline first in the chat, side pane kept**: previews show inline in the conversation — Mermaid diagrams, images,
+  video, sound, HTML widgets — not (only) opened beside it in the side pane; every one keeps an "Open in the side pane"
+  action so the side-by-side look stays one press away.
+
+## Develop
+
+```sh
+npm install --ignore-scripts
+npm run format
+npm run check
+npm test
+npm run test:page
+```
+
+`npm run test:page` runs the view in a page of a real browser: it needs Chrome or Chromium (`CHROMIUM_BIN` names one it
+doesn't find by itself).

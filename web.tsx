@@ -1,0 +1,33 @@
+// The media preview plugin on the page: its tools kind's page (`switchesPage`: its switch in Settings), its preview
+// tool's card (`toolCard`: the preview card in the transcript), and the composer's pasted files (an `attach` part that
+// watches the composer's paste and drop events, and a `below` part that draws their previews), with its texts.
+
+import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { CheckRow, ImageIcon } from "@earendil-works/pi-roam/v1/web";
+import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
+import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { PastePreview, PasteWatcher } from "./composer-preview.tsx";
+import { PREVIEW_SWITCHES, PREVIEW_TOOL, PreviewToolsKind } from "./contract.ts";
+import { messages } from "./messages.ts";
+import { mediaPreviewPlugin } from "./plugin.ts";
+import { PREVIEW_CARD } from "./preview-card.tsx";
+
+export default defineFacet((_host, self) => {
+	self.contribute(Translations, messages.translations);
+	switchesPage(self, PreviewToolsKind, {
+		makeRow: CheckRow,
+		title: messages.message("kindTitle"),
+		icon: ImageIcon,
+		switches: PREVIEW_SWITCHES,
+		note: messages.message("toolsNote"),
+		hiddenLine: messages.message("hiddenLine"),
+		labels: {
+			preview: { label: messages.message("toolPreview"), line: messages.message("toolPreviewLine") },
+		},
+	});
+	toolCard(self, PREVIEW_TOOL, PREVIEW_CARD);
+	// Files pasted or dropped into a composer: a watcher (`attach`, which attaches nothing itself) and the previews
+	// under the field (`below`).
+	composerPart(self, { slot: "attach", part: mediaPreviewPlugin.id("paste-watch"), component: PasteWatcher });
+	composerPart(self, { slot: "below", part: mediaPreviewPlugin.id("paste"), component: PastePreview });
+});
