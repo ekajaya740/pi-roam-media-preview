@@ -34,7 +34,7 @@ import styles from "./media.module.css";
 import { MermaidDiagram, mermaidBlocksOf } from "./mermaid-view.tsx";
 import { messages } from "./messages.ts";
 import type { PreviewShown } from "./preview-data.ts";
-import { PREVIEW_KINDS, type PreviewKind } from "./preview-kind.ts";
+import { kindKey, PREVIEW_KINDS, type PreviewKind } from "./preview-kind.ts";
 
 /** The preview tool's card: its words, its step's file and its item card (`PreviewItem`). */
 export const PREVIEW_CARD: ToolCard = {
@@ -560,30 +560,6 @@ function PreviewSheet(props: {
 			</div>
 		</SheetFrame>
 	);
-}
-
-/** The message key of a preview's kind. */
-export function kindKey(
-	kind: PreviewKind,
-): "kindImage" | "kindMermaid" | "kindMarkdown" | "kindText" | "kindPdf" | "kindAudio" | "kindVideo" | "kindFile" {
-	switch (kind) {
-		case "image":
-			return "kindImage";
-		case "mermaid":
-			return "kindMermaid";
-		case "markdown":
-			return "kindMarkdown";
-		case "text":
-			return "kindText";
-		case "pdf":
-			return "kindPdf";
-		case "audio":
-			return "kindAudio";
-		case "video":
-			return "kindVideo";
-		case "file":
-			return "kindFile";
-	}
 }
 
 /** What a preview's details say of its size, in the reader's language (`formatBytes`). */

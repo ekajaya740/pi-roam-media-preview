@@ -242,6 +242,12 @@
 	font: var(--semantic-typography-ui-tertiary);
 }
 
+/* The composer's own chip for a file this plugin previews (`composer-preview.tsx`): the preview takes its place. The
+ * chip stays in the draft (the file is still sent), only unseen. */
+[data-media-preview-hidden] {
+	display: none;
+}
+
 /* The composer's pasted files: their previews at the top left inside the composer's field box (`[data-composer-field]`,
  * a flex column), taking their space there. */
 .composerThumbs {

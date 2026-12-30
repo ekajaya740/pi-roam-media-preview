@@ -25,8 +25,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import styles from "./media.module.css";
 import { messages } from "./messages.ts";
-import { kindKey } from "./preview-card.tsx";
-import { kindOf, type PreviewKind } from "./preview-kind.ts";
+import { kindKey, kindOf, type PreviewKind } from "./preview-kind.ts";
 
 /** A file pasted or dropped into a composer, as its preview shows it. */
 type Pasted = {
@@ -197,11 +196,31 @@ function removeChipOf(root: Element, name: string): boolean {
 /** No composer panel found for a pasted file. */
 const NO_PANELS: ReadonlyMap<string, Element> = new Map();
 
+/** No chips hidden: the empty set of their hosts. */
+const NO_CHIPS: ReadonlySet<Element> = new Set();
+
+/** The attribute on a composer chip's host whose file this plugin previews: the preview takes the chip's place. */
+const CHIP_HIDDEN = "data-media-preview-hidden";
+
 /** Whether two panel maps name the same elements for the same files. */
 function samePanels(a: ReadonlyMap<string, Element>, b: ReadonlyMap<string, Element>): boolean {
 	if (a.size !== b.size) return false;
 	for (const [id, element] of a) if (b.get(id) !== element) return false;
 	return true;
+}
+
+/** Hides the chips whose hosts are in `marked`, and shows again the ones hidden before that are no longer marked. */
+function hideChips(marked: ReadonlySet<Element>, hidden: Set<Element>): void {
+	for (const host of [...hidden]) {
+		if (marked.has(host)) continue;
+		host.removeAttribute(CHIP_HIDDEN);
+		hidden.delete(host);
+	}
+	for (const host of marked) {
+		if (hidden.has(host)) continue;
+		host.setAttribute(CHIP_HIDDEN, "");
+		hidden.add(host);
+	}
 }
 
 /**
@@ -222,6 +241,8 @@ export function PastePreview({ where }: ComposerButtonProps) {
 	const [root, setRoot] = useState<Element | undefined>(undefined);
 	const [shown, setShown] = useState<string | undefined>(undefined);
 	const [panels, setPanels] = useState<ReadonlyMap<string, Element>>(NO_PANELS);
+	// The chip hosts this part hides while their previews show.
+	const hidden = useRef(new Set<Element>());
 	// Watches this composer for attached files: a paste, a drop on the composer or on the view around it (AttachDrop),
 	// and a file picked with Attach (its hidden file input's change). The files plugin attaches them; this only keeps
 	// their previews. The composer's panel (`[data-composer]`) is a sibling of this row, not an ancestor: find the
@@ -282,9 +303,12 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		};
 	}, [key]);
 	// The composer panel each attached file's chip stands in, found again as the field draws (the upload chip becomes the
-	// file's chip once it lands), a little after the DOM changes.
+	// file's chip once it lands), a little after the DOM changes. The chip itself is hidden while its preview shows (the
+	// preview takes its place); it stays in the draft, so the file is still sent, and the preview's × removes it.
 	useEffect(() => {
+		const chips = hidden.current;
 		if (files.length === 0) {
+			hideChips(NO_CHIPS, chips);
 			setPanels(NO_PANELS);
 			return;
 		}
@@ -292,16 +316,25 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const find = () => {
 			timer = undefined;
-			const candidates = [...scope.querySelectorAll("[data-composer-field]")];
+			const fields = [...scope.querySelectorAll("[data-composer-field]")];
 			const found = new Map<string, Element>();
+			const marked = new Set<Element>();
+			// A chip belongs to one file: two files of the same name hide two chips, in order.
+			const claimed = new Set<Element>();
 			for (const file of files) {
-				const panel = candidates.find((candidate) =>
-					[...candidate.querySelectorAll("[data-chip-kind]")].some((chip) =>
-						(chip.textContent ?? "").includes(file.name),
-					),
-				);
-				if (panel !== undefined) found.set(file.id, panel);
+				for (const field of fields) {
+					const chip = [...field.querySelectorAll("[data-chip-kind]")].find(
+						(each) => !claimed.has(each) && (each.textContent ?? "").includes(file.name),
+					);
+					if (chip === undefined) continue;
+					claimed.add(chip);
+					found.set(file.id, field);
+					const host = chip.closest("[data-chip-id]");
+					if (host !== null) marked.add(host);
+					break;
+				}
 			}
+			hideChips(marked, chips);
 			setPanels((before) => (samePanels(before, found) ? before : found));
 		};
 		const later = () => {
@@ -313,6 +346,7 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		return () => {
 			if (timer !== undefined) clearTimeout(timer);
 			observer.disconnect();
+			hideChips(NO_CHIPS, chips);
 		};
 	}, [files, root]);
 	const selected = files.find((file) => file.id === shown);

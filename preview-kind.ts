@@ -8,6 +8,30 @@ export const PREVIEW_KINDS = ["image", "mermaid", "markdown", "text", "pdf", "au
 /** A preview's kind (one of `PREVIEW_KINDS`). */
 export type PreviewKind = (typeof PREVIEW_KINDS)[number];
 
+/** The message key of a preview's kind. */
+export function kindKey(
+	kind: PreviewKind,
+): "kindImage" | "kindMermaid" | "kindMarkdown" | "kindText" | "kindPdf" | "kindAudio" | "kindVideo" | "kindFile" {
+	switch (kind) {
+		case "image":
+			return "kindImage";
+		case "mermaid":
+			return "kindMermaid";
+		case "markdown":
+			return "kindMarkdown";
+		case "text":
+			return "kindText";
+		case "pdf":
+			return "kindPdf";
+		case "audio":
+			return "kindAudio";
+		case "video":
+			return "kindVideo";
+		case "file":
+			return "kindFile";
+	}
+}
+
 /** What a file's preview is, and its MIME type when its name or its bytes say one. */
 export type PreviewFileKind = { readonly kind: PreviewKind; readonly mime?: string };
 

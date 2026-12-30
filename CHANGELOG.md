@@ -5,6 +5,8 @@
 - Composer previews show on the start screen too (where the composer renders no `attach` part), and for files picked
   with Attach or dropped on the view around the composer, not only pasted or dropped on the field.
 - A composer preview's × removes the attachment from the draft (its chip), not only the preview.
+- A composer preview hides the composer's own chip for its file (the `Upload › image.png 378.2 kB` chip): the preview
+  takes its place. The chip stays in the draft, so the file is still sent, and the preview's × removes it.
 
 ## [0.3.0]
 
