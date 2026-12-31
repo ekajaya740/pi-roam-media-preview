@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.3]
+
+- A sent message's picture thumbnail now takes the place of its file chip in the bubble: the chip is hidden while the
+  thumbnail shows, and shown again if the picture can't be read.
+- The composer's hidden chip no longer blinks back on a re-render: it is hidden in the layout pass before the frame
+  paints and as the field redraws its chip (the upload chip becoming the file chip), and a re-render of the previews no
+  longer shows it again between renders.
+
 ## [0.4.2]
 
 - Deleting past a file's hidden composer chip goes on through: Backspace, Delete, and word or line deletions

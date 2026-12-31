@@ -21,7 +21,7 @@ import {
 	useSheet,
 } from "@earendil-works/pi-roam/v1/web";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import styles from "./media.module.css";
 import { messages } from "./messages.ts";
@@ -529,9 +529,10 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		};
 	}, [key]);
 	// The composer panel each attached file's chip stands in, found again as the field draws (the upload chip becomes the
-	// file's chip once it lands), a little after the DOM changes. The chip itself is hidden while its preview shows (the
-	// preview takes its place); it stays in the draft, so the file is still sent, and the preview's × removes it.
-	useEffect(() => {
+	// file's chip once it lands). The chip itself is hidden while its preview shows (the preview takes its place); it
+	// stays in the draft, so the file is still sent, and the preview's × removes it. Laid out before the frame paints and
+	// run on the DOM's own changes as they happen, so the chip is never drawn a frame before its preview hides it.
+	useLayoutEffect(() => {
 		const chips = hidden.current;
 		if (files.length === 0) {
 			hideChips(NO_CHIPS, chips);
@@ -539,9 +540,7 @@ export function PastePreview({ where }: ComposerButtonProps) {
 			return;
 		}
 		const scope = root ?? document;
-		let timer: ReturnType<typeof setTimeout> | undefined;
 		const find = () => {
-			timer = undefined;
 			const fields = [...scope.querySelectorAll("[data-composer-field]")];
 			const found = new Map<string, Element>();
 			const marked = new Set<Element>();
@@ -563,18 +562,16 @@ export function PastePreview({ where }: ComposerButtonProps) {
 			hideChips(marked, chips);
 			setPanels((before) => (samePanels(before, found) ? before : found));
 		};
-		const later = () => {
-			if (timer === undefined) timer = setTimeout(find, 80);
-		};
 		find();
-		const observer = new MutationObserver(later);
+		const observer = new MutationObserver(find);
 		observer.observe(scope, { childList: true, subtree: true, characterData: true });
-		return () => {
-			if (timer !== undefined) clearTimeout(timer);
-			observer.disconnect();
-			hideChips(NO_CHIPS, chips);
-		};
+		return () => observer.disconnect();
 	}, [files, root]);
+	// A preview part that goes away (its plugin off, its place left) shows again the chips whose previews it hid.
+	useEffect(() => {
+		const chips = hidden.current;
+		return () => hideChips(NO_CHIPS, chips);
+	}, []);
 	const selected = files.find((file) => file.id === shown);
 	const sheetOpen = sheet.isOpen("file");
 	const open = (id: string) => {

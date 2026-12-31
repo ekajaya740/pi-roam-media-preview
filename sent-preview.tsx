@@ -16,7 +16,7 @@ import { Files } from "@earendil-works/pi-roam/v1/files";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { AgentConversation, type EntriesQuery } from "@earendil-works/pi-roam/v1/sessions";
 import { createPortal, type EntryRecord, useAction, useHeld, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import styles from "./media.module.css";
 import { messages } from "./messages.ts";
 import { type LoadedPicture, loadPicture } from "./preview-card.tsx";
@@ -25,6 +25,9 @@ import { anchorEntry, pictureNamed, picturesOfEntry, type SentPictureRef } from 
 
 /** A hold reading no member (`useHeld`'s read set). */
 const NO_READ = [] as const;
+
+/** The attribute on a chip a drawn thumbnail takes the place of (shared with `composer-preview.tsx`): it is hidden. */
+const CHIP_HIDDEN = "data-media-preview-hidden";
 
 /** No targets, and the empty map of entries read. */
 const NO_TARGETS: readonly Target[] = [];
@@ -39,6 +42,7 @@ type Target = {
 	readonly name: string;
 	readonly index: number;
 	readonly host: HTMLElement;
+	readonly chip: HTMLElement;
 };
 
 /** A picture chip found in the page, before its index among the entry's mentions of its name and its host are set. */
@@ -73,6 +77,7 @@ function scan(): readonly Target[] {
 			entry,
 			name,
 			bubble,
+			chip,
 		});
 	}
 	const counts = new Map<string, number>();
@@ -89,6 +94,7 @@ function scan(): readonly Target[] {
 			key: `${key}\n${index}`,
 			index,
 			host: hostOf(each.bubble),
+			chip: each.chip,
 		});
 	}
 	// A bubble that no longer holds a picture chip keeps no host.
@@ -126,13 +132,13 @@ function hostOf(bubble: Element): HTMLElement {
 	return host;
 }
 
-/** Whether two scans found the same targets (same keys, in the same bubbles, with the same hosts). */
+/** Whether two scans found the same targets (same keys, in the same bubbles, with the same hosts and chips). */
 function sameTargets(a: readonly Target[], b: readonly Target[]): boolean {
 	if (a === b) return true;
 	if (a.length !== b.length) return false;
 	return a.every((each, at) => {
 		const other = b[at]!;
-		return each.key === other.key && each.host === other.host;
+		return each.key === other.key && each.host === other.host && each.chip === other.chip;
 	});
 }
 
@@ -142,22 +148,27 @@ function sameTargets(a: readonly Target[], b: readonly Target[]): boolean {
  */
 export function SentPreviews() {
 	const [targets, setTargets] = useState<readonly Target[]>(NO_TARGETS);
-	useEffect(() => {
-		let timer: ReturnType<typeof setTimeout> | undefined;
+	// The last scan's targets: a chip the transcript redraws keeps the hide its picture already gave it.
+	const last = useRef<readonly Target[]>(NO_TARGETS);
+	// Laid out before the frame paints and run on the DOM's own changes as they happen, so a bubble's chip is hidden
+	// with the thumbnail it gives way to, never a frame before or after.
+	useLayoutEffect(() => {
 		const find = () => {
-			timer = undefined;
 			const next = scan();
+			const hidden = new Set(
+				last.current.filter((each) => each.chip.hasAttribute(CHIP_HIDDEN)).map((each) => each.key),
+			);
+			for (const target of next) if (hidden.has(target.key)) target.chip.setAttribute(CHIP_HIDDEN, "");
+			last.current = next;
 			setTargets((before) => (sameTargets(before, next) ? before : next));
 		};
-		const later = () => {
-			if (timer === undefined) timer = setTimeout(find, 80);
-		};
 		find();
-		const observer = new MutationObserver(later);
+		const observer = new MutationObserver(find);
 		observer.observe(document.body, { childList: true, subtree: true });
 		return () => {
-			if (timer !== undefined) clearTimeout(timer);
 			observer.disconnect();
+			for (const target of last.current) target.chip.removeAttribute(CHIP_HIDDEN);
+			last.current = NO_TARGETS;
 			for (const host of document.querySelectorAll("[data-media-preview-sent-host]")) host.remove();
 		};
 	}, []);
@@ -257,6 +268,7 @@ function SentGroup({
 				if (picture === undefined) return null;
 				return (
 					<SentPicture
+						chip={target.chip}
 						host={target.host}
 						key={target.key}
 						machine={picture.machine}
@@ -281,14 +293,22 @@ function SentPicture(props: {
 	readonly path: string;
 	readonly name: string;
 	readonly host: HTMLElement;
+	readonly chip: HTMLElement;
 }) {
 	const { t } = useMessages(messages);
-	const { session, machine, path, name, host } = props;
+	const { session, machine, path, name, host, chip } = props;
 	const hold = useHeld(Files, { workspace: session, machine }, NO_READ);
 	const files = hold.kind === "ready" ? hold.held.plain : undefined;
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 	const run = useEffectEvent(action.overlap);
 	const [picture, setPicture] = useState<LoadedPicture | undefined>(undefined);
+	// The thumbnail takes the chip's place in the bubble: the chip is hidden as the thumbnail draws, in the same commit
+	// before the frame paints, and shown again if the thumbnail goes or never came (a file that can't be read stays its chip).
+	useLayoutEffect(() => {
+		if (picture === undefined) return;
+		chip.setAttribute(CHIP_HIDDEN, "");
+		return () => chip.removeAttribute(CHIP_HIDDEN);
+	}, [chip, picture]);
 	useEffect(() => {
 		if (files === undefined) return;
 		const abort = new AbortController();

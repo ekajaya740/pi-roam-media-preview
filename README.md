@@ -25,8 +25,9 @@ into the composer, and thumbnails of pictures attached to a sent message.
   deleting the person's text beyond it; the chip stays in the draft, so the file is still sent. The files plugin still
   uploads them.
 - **Pictures attached to a sent message** show a thumbnail at the top of the message's bubble (a press opens the
-  picture full screen, with download). The message's file mention names the file; the thumbnail reads it live through
-  `Files` as the reader, so it shows after a reload and on every device too.
+  picture full screen, with download), and the message's file chip for the picture is hidden while the thumbnail shows
+  (a picture that can't be read keeps its chip). The thumbnail reads the file live through `Files` as the reader, so it
+  shows after a reload and on every device too.
 
 ## Next milestone
 
