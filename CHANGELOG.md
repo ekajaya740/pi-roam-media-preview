@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0]
 
 - Composer previews show on the start screen too (where the composer renders no `attach` part), and for files picked
   with Attach or dropped on the view around the composer, not only pasted or dropped on the field.
