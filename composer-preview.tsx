@@ -253,31 +253,80 @@ function unitsOf(field: Element): (Text | HTMLElement)[] {
 }
 
 /**
- * Whether the deletion at a collapsed caret in `field` — Backspace when `backward`, else Delete — would meet one of the
- * chips this plugin hides (`CHIP_HIDDEN`) first. A hidden chip is still in the draft, so the browser's or the editor's
- * deletion would take it out; only the preview's × removes it. A selection is no caret: a range deletes what it covers.
+ * The edge of a text node's text a person sees: after its last visible character (Backspace's side) or before its
+ * first (Delete's). Zero-width spaces are the editor's own around chips, not text to land on.
  */
-function caretMeetsHiddenChip(field: Element, backward: boolean): boolean {
+function visibleEdgeOf(text: Text, backward: boolean): number {
+	const data = text.data;
+	if (backward) {
+		let at = data.length - 1;
+		while (at >= 0 && data[at] === ZERO_WIDTH_SPACE) at -= 1;
+		return at + 1;
+	}
+	let at = 0;
+	while (at < data.length && data[at] === ZERO_WIDTH_SPACE) at += 1;
+	return at;
+}
+
+/** Moves the caret beside `unit` on the side the deletion comes from: past a chip, or at a text's near visible edge. */
+function moveCaretBeside(unit: Text | HTMLElement, backward: boolean): void {
 	const selection = document.getSelection();
-	if (selection === null || !selection.isCollapsed || selection.anchorNode === null) return false;
+	if (selection === null) return;
+	const range = document.createRange();
+	if (unit instanceof Text) {
+		range.setStart(unit, visibleEdgeOf(unit, backward));
+	} else {
+		const parent = unit.parentNode;
+		if (parent === null) return;
+		const index = [...parent.childNodes].indexOf(unit);
+		range.setStart(parent, index + (backward ? 1 : 0));
+	}
+	range.collapse(true);
+	selection.removeAllRanges();
+	selection.addRange(range);
+}
+
+/** What a deletion at the caret came to: leave it (`pass`), the caret stepped past hidden chips to a person's text
+ * (`moved-text`) or to a chip a person sees (`moved-chip`), or nothing a person sees lies beyond them (`blocked` — a
+ * no-op). */
+type DeletionStep = "pass" | "moved-text" | "moved-chip" | "blocked";
+
+/**
+ * How a deletion at a collapsed caret in `field` — Backspace when `backward`, else Delete — goes around the chips this
+ * plugin hides (`CHIP_HIDDEN`). A hidden chip is still in the draft, though unseen (its preview takes its place), so
+ * the deletion skips it: the caret moves to the text (or chip a person sees) beyond the hidden ones, so the deletion
+ * takes that and leaves them; with nothing beyond them, the deletion does nothing. A selection is no caret: a range
+ * deletes what it covers. Only the preview's × removes a hidden chip.
+ */
+function stepHiddenChips(field: Element, backward: boolean): DeletionStep {
+	const selection = document.getSelection();
+	if (selection === null || !selection.isCollapsed || selection.anchorNode === null) return "pass";
 	const { anchorNode: node, anchorOffset: offset } = selection;
-	if (node !== field && !field.contains(node)) return false;
-	// Text beside the caret is a person's text: the deletion of it takes no chip.
+	if (node !== field && !field.contains(node)) return "pass";
+	// Text beside the caret is a person's text: the deletion takes it, as the browser does.
 	if (node instanceof Text) {
 		const beside = backward ? node.data.slice(0, offset) : node.data.slice(offset);
-		if (hasVisibleText(beside)) return false;
+		if (hasVisibleText(beside)) return "pass";
 	}
 	const at = document.createRange();
 	at.setStart(node, offset);
 	at.collapse(true);
-	// The nearest unit before the caret (Backspace) or after it (Delete): a hidden chip there decides.
 	const units = unitsOf(field).filter((unit) => unit !== node);
-	for (const unit of backward ? units.reverse() : units) {
+	let skipped = false;
+	for (const unit of backward ? [...units].reverse() : units) {
 		const side = at.comparePoint(unit, 0);
 		if (backward ? side >= 0 : side <= 0) continue;
-		return unit instanceof HTMLElement && unit.hasAttribute(CHIP_HIDDEN);
+		if (unit instanceof HTMLElement && unit.hasAttribute(CHIP_HIDDEN)) {
+			skipped = true;
+			continue;
+		}
+		// The first thing a person sees in the deletion's way: nothing hidden was stepped over, so it is the
+		// browser's and the editor's own edit (text or a chip a person sees).
+		if (!skipped) return "pass";
+		moveCaretBeside(unit, backward);
+		return unit instanceof Text ? "moved-text" : "moved-chip";
 	}
-	return false;
+	return skipped ? "blocked" : "pass";
 }
 
 /** The editable field `target` is in within `composer`, if any. */
@@ -287,26 +336,106 @@ function fieldOf(target: EventTarget | null, composer: Element): Element | undef
 	return field !== null && composer.contains(field) ? field : undefined;
 }
 
+/** The DOM range of the deletion the browser's `beforeinput` means, when it gives one. */
+function intendedRangeOf(event: InputEvent): Range | undefined {
+	const target = event.getTargetRanges()[0];
+	if (target === undefined) return undefined;
+	const range = document.createRange();
+	range.setStart(target.startContainer, target.startOffset);
+	range.setEnd(target.endContainer, target.endOffset);
+	return range;
+}
+
 /**
- * Keeps a person's Backspace and Delete at a caret beside a hidden chip from taking it out of the draft: the chip's
- * host is unseen (`display: none`), so the deletion would look like writing on an empty field. The preview's ×
- * removes the chip itself (a press and a Backspace sent by this plugin, no person's key).
+ * Removes the text between `host` (a hidden chip) and the caret in `field` — going backward from the caret's side after
+ * the chip, forward its side before — leaving the chip, and puts the caret beside the chip. The editor is told with an
+ * `input` event so it reads the draft back, as it does the browser's own edit.
+ */
+function deleteBesideHiddenChip(field: Element, host: HTMLElement, backward: boolean, event: InputEvent): boolean {
+	const selection = document.getSelection();
+	if (selection === null || selection.rangeCount === 0) return false;
+	const caret = selection.getRangeAt(0);
+	const text = document.createRange();
+	if (backward) {
+		text.setStartAfter(host);
+		text.setEnd(caret.startContainer, caret.startOffset);
+	} else {
+		text.setStart(caret.startContainer, caret.startOffset);
+		text.setEndBefore(host);
+	}
+	if (text.collapsed) return false;
+	text.deleteContents();
+	const parent = host.parentNode;
+	if (parent === null) return false;
+	const index = [...parent.childNodes].indexOf(host);
+	const beside = document.createRange();
+	beside.setStart(parent, index + (backward ? 1 : 0));
+	beside.collapse(true);
+	selection.removeAllRanges();
+	selection.addRange(beside);
+	field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: event.inputType }));
+	return true;
+}
+
+/**
+ * A word or line deletion (Ctrl/Alt/Cmd with Backspace or Delete) reaches from the word's edge to the caret: its DOM
+ * range spans any hidden chip in between, so the editor (or the browser's own word deletion, which takes elements in its
+ * way) would take that chip out with the text. When the browser's range does span one, only the text between the caret
+ * and the nearest such chip is deleted; the next key carries on past the chip.
+ */
+function deleteUpToHiddenChip(field: Element, event: InputEvent, backward: boolean): "pass" | "handled" | "blocked" {
+	const selection = document.getSelection();
+	if (selection === null || !selection.isCollapsed || selection.rangeCount === 0) return "pass";
+	const intended = intendedRangeOf(event);
+	if (intended === undefined) return "pass";
+	const hosts = [...field.querySelectorAll<HTMLElement>(`[data-chip-id][${CHIP_HIDDEN}]`)].filter((host) =>
+		intended.intersectsNode(host),
+	);
+	const host = backward ? hosts.at(-1) : hosts[0];
+	if (host === undefined) return "pass";
+	return deleteBesideHiddenChip(field, host, backward, event) ? "handled" : "blocked";
+}
+
+/**
+ * Keeps a person's Backspace and Delete from taking a hidden chip out of the draft: the chip's host is unseen
+ * (`display: none`), so a deletion there would look like writing on an empty field. Past hidden chips the deletion goes
+ * on to the person's text (or chip) beyond them, the caret stepping there first; with nothing beyond, it does nothing.
+ * The preview's × removes the chip itself (a press and a Backspace sent by this plugin, no person's key).
  */
 export function guardHiddenChipDeletions(composer: Element): () => void {
 	const onKeyDown = (event: Event) => {
 		if (!(event instanceof KeyboardEvent) || !event.isTrusted || event.isComposing) return;
 		if (event.key !== "Backspace" && event.key !== "Delete") return;
 		const field = fieldOf(event.target, composer);
-		if (field === undefined || !caretMeetsHiddenChip(field, event.key === "Backspace")) return;
+		if (field === undefined || stepHiddenChips(field, event.key === "Backspace") !== "blocked") return;
 		event.preventDefault();
 		event.stopPropagation();
 	};
+	// The rest is done at the browser's `beforeinput`, where the range the deletion means is known: a caret beside hidden
+	// chips steps past them first (a soft keyboard's key comes with no key this plugin knows), and a word or line
+	// deletion's range that would span a hidden chip further off is narrowed to the text on this side of it. A caret
+	// moved to text takes the browser's own edit (the input event reads it back), so the editor's handler is not given
+	// the old range.
 	const onBeforeInput = (event: Event) => {
 		if (!(event instanceof InputEvent) || !event.inputType.startsWith("delete")) return;
 		const backward = event.inputType.includes("Backward");
 		if (!backward && !event.inputType.includes("Forward")) return;
 		const field = fieldOf(event.target, composer);
-		if (field === undefined || !caretMeetsHiddenChip(field, backward)) return;
+		if (field === undefined) return;
+		const step = stepHiddenChips(field, backward);
+		if (step === "blocked" || step === "moved-chip") {
+			// Nothing a person sees beyond the hidden chips, or a chip a person sees just past them (left for the next key,
+			// from the caret now beside it): this deletion does nothing.
+			event.preventDefault();
+			event.stopPropagation();
+			return;
+		}
+		if (step === "moved-text") {
+			event.stopPropagation();
+			return;
+		}
+		const clamped = deleteUpToHiddenChip(field, event, backward);
+		if (clamped === "pass") return;
 		event.preventDefault();
 		event.stopPropagation();
 	};

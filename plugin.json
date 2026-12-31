@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "ekajaya.media-preview",
-	"version": "0.4.1",
+	"version": "0.4.2",
 	"title": "Media Preview",
 	"description": "Image and file previews in Pi Roam chats: a preview card for images and files an agent shows, previews of files pasted into the composer, and thumbnails of pictures attached to a sent message."
 }

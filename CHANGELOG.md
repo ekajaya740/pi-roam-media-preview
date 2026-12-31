@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.2]
+
+- Deleting past a file's hidden composer chip goes on through: Backspace, Delete, and word or line deletions
+  (Ctrl/Alt/Cmd) skip the hidden chip and delete the person's text beyond it, leaving the file attached; with nothing
+  beyond the chips, the key does nothing. The preview's × still removes the chip.
+
 ## [0.4.1]
 
 - A composer preview's hidden chip no longer goes with Backspace or Delete at an empty-looking caret: the deletion is

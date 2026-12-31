@@ -21,8 +21,8 @@ into the composer, and thumbnails of pictures attached to a sent message.
 - **Files pasted, dropped or picked into the composer** (also on the start screen, before a session exists) show a
   thumbnail (or a file chip) at the top of the field until the message is sent or the file's chip leaves the draft; a
   press opens their preview in a sheet, and the × removes the attachment from the draft (its chip). While the preview
-  shows, the composer's own chip for the file is hidden (the preview takes its place) and a Backspace or Delete at an
-  empty-looking caret does not take it; the chip stays in the draft, so the file is still sent. The files plugin still
+  shows, the composer's own chip for the file is hidden (the preview takes its place) and Backspace or Delete skips it,
+  deleting the person's text beyond it; the chip stays in the draft, so the file is still sent. The files plugin still
   uploads them.
 - **Pictures attached to a sent message** show a thumbnail at the top of the message's bubble (a press opens the
   picture full screen, with download). The message's file mention names the file; the thumbnail reads it live through
