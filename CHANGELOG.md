@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1]
+
+- A composer preview's hidden chip no longer goes with Backspace or Delete at an empty-looking caret: the deletion is
+  held back when it would meet the hidden chip first, so a person clearing the field keeps the file; the preview's ×
+  still removes it. Text beside the chip and a selection over it delete as before.
+
 ## [0.4.0]
 
 - Composer previews show on the start screen too (where the composer renders no `attach` part), and for files picked

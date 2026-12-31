@@ -223,6 +223,101 @@ function hideChips(marked: ReadonlySet<Element>, hidden: Set<Element>): void {
 	}
 }
 
+/** The zero-width space Elanor's editor puts around each chip's host, so a caret can stand beside it. */
+const ZERO_WIDTH_SPACE = "\u200b";
+
+/** Whether `text` holds anything a person sees (not only zero-width spaces). */
+function hasVisibleText(text: string): boolean {
+	return text.replaceAll(ZERO_WIDTH_SPACE, "") !== "";
+}
+
+/**
+ * What a deletion at a caret in `field` may meet, in the field's order: each chip's host and each text node with
+ * something a person sees. A chip's host holds the drawn chip (not the field's text, never walked into); a block the
+ * browser wrapped a line in is walked into.
+ */
+function unitsOf(field: Element): (Text | HTMLElement)[] {
+	const units: (Text | HTMLElement)[] = [];
+	const walk = (parent: Node): void => {
+		for (const child of parent.childNodes) {
+			if (child instanceof Text) {
+				if (hasVisibleText(child.data)) units.push(child);
+			} else if (child instanceof HTMLElement) {
+				if (child.hasAttribute("data-chip-id")) units.push(child);
+				else if (child.localName !== "br") walk(child);
+			}
+		}
+	};
+	walk(field);
+	return units;
+}
+
+/**
+ * Whether the deletion at a collapsed caret in `field` — Backspace when `backward`, else Delete — would meet one of the
+ * chips this plugin hides (`CHIP_HIDDEN`) first. A hidden chip is still in the draft, so the browser's or the editor's
+ * deletion would take it out; only the preview's × removes it. A selection is no caret: a range deletes what it covers.
+ */
+function caretMeetsHiddenChip(field: Element, backward: boolean): boolean {
+	const selection = document.getSelection();
+	if (selection === null || !selection.isCollapsed || selection.anchorNode === null) return false;
+	const { anchorNode: node, anchorOffset: offset } = selection;
+	if (node !== field && !field.contains(node)) return false;
+	// Text beside the caret is a person's text: the deletion of it takes no chip.
+	if (node instanceof Text) {
+		const beside = backward ? node.data.slice(0, offset) : node.data.slice(offset);
+		if (hasVisibleText(beside)) return false;
+	}
+	const at = document.createRange();
+	at.setStart(node, offset);
+	at.collapse(true);
+	// The nearest unit before the caret (Backspace) or after it (Delete): a hidden chip there decides.
+	const units = unitsOf(field).filter((unit) => unit !== node);
+	for (const unit of backward ? units.reverse() : units) {
+		const side = at.comparePoint(unit, 0);
+		if (backward ? side >= 0 : side <= 0) continue;
+		return unit instanceof HTMLElement && unit.hasAttribute(CHIP_HIDDEN);
+	}
+	return false;
+}
+
+/** The editable field `target` is in within `composer`, if any. */
+function fieldOf(target: EventTarget | null, composer: Element): Element | undefined {
+	if (!(target instanceof Element)) return undefined;
+	const field = target.closest('[contenteditable="true"]');
+	return field !== null && composer.contains(field) ? field : undefined;
+}
+
+/**
+ * Keeps a person's Backspace and Delete at a caret beside a hidden chip from taking it out of the draft: the chip's
+ * host is unseen (`display: none`), so the deletion would look like writing on an empty field. The preview's ×
+ * removes the chip itself (a press and a Backspace sent by this plugin, no person's key).
+ */
+export function guardHiddenChipDeletions(composer: Element): () => void {
+	const onKeyDown = (event: Event) => {
+		if (!(event instanceof KeyboardEvent) || !event.isTrusted || event.isComposing) return;
+		if (event.key !== "Backspace" && event.key !== "Delete") return;
+		const field = fieldOf(event.target, composer);
+		if (field === undefined || !caretMeetsHiddenChip(field, event.key === "Backspace")) return;
+		event.preventDefault();
+		event.stopPropagation();
+	};
+	const onBeforeInput = (event: Event) => {
+		if (!(event instanceof InputEvent) || !event.inputType.startsWith("delete")) return;
+		const backward = event.inputType.includes("Backward");
+		if (!backward && !event.inputType.includes("Forward")) return;
+		const field = fieldOf(event.target, composer);
+		if (field === undefined || !caretMeetsHiddenChip(field, backward)) return;
+		event.preventDefault();
+		event.stopPropagation();
+	};
+	composer.addEventListener("keydown", onKeyDown, true);
+	composer.addEventListener("beforeinput", onBeforeInput, true);
+	return () => {
+		composer.removeEventListener("keydown", onKeyDown, true);
+		composer.removeEventListener("beforeinput", onBeforeInput, true);
+	};
+}
+
 /**
  * The composer's `below` part: the pasted files' previews at the top left of the composer box (the panel holding the
  * composer's chips, `[data-composer]`), through a portal into it, taking their space there (a square thumbnail for a
@@ -294,9 +389,11 @@ export function PastePreview({ where }: ComposerButtonProps) {
 		document.addEventListener("paste", onPaste, true);
 		document.addEventListener("drop", onDrop, true);
 		document.addEventListener("change", onChange, true);
+		const unguard = guardHiddenChipDeletions(composer);
 		return () => {
 			if (timer !== undefined) clearTimeout(timer);
 			observer.disconnect();
+			unguard();
 			document.removeEventListener("paste", onPaste, true);
 			document.removeEventListener("drop", onDrop, true);
 			document.removeEventListener("change", onChange, true);

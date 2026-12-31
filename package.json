@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-media-preview",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"description": "Image and file previews in Pi Roam chats: a preview card for images and files an agent shows, previews of files pasted into the composer, and thumbnails of pictures attached to a sent message.",
 	"keywords": [
 		"pi-roam-plugin"
