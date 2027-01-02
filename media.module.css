@@ -265,6 +265,17 @@
 	display: inline-flex;
 }
 
+/* A draft holding only a previewed file's hidden chip (`CARRIED`, `composer-preview.tsx`): the empty line the chip
+ * would leave under the previews goes, the previews standing in its place. The editor stays there — a keystroke or a
+ * press in the field gives the line back — only its line is closed. */
+[data-composer-field][data-media-preview-carried] [contenteditable="true"] {
+	block-size: 0;
+	min-block-size: 0;
+	padding-block: 0;
+	overflow: hidden;
+	caret-color: transparent;
+}
+
 /* A pasted preview's dismiss: a small × at its corner. */
 .composerThumbDismiss {
 	position: absolute;

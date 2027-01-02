@@ -22,12 +22,14 @@ into the composer, and thumbnails of pictures attached to a sent message.
   thumbnail (or a file chip) at the top of the field until the message is sent or the file's chip leaves the draft; a
   press opens their preview in a sheet, and the × removes the attachment from the draft (its chip). While the preview
   shows, the composer's own chip for the file is hidden (the preview takes its place) and Backspace or Delete skips it,
-  deleting the person's text beyond it; the chip stays in the draft, so the file is still sent. The files plugin still
-  uploads them.
+  deleting the person's text beyond it; the chip stays in the draft, so the file is still sent. A draft holding only
+  the previewed files keeps no empty line where the hidden chips stood: a keystroke or a press in the field gives the
+  line back. The files plugin still uploads them.
 - **Pictures attached to a sent message** show a thumbnail at the top of the message's bubble (a press opens the
   picture full screen, with download), and the message's file chip for the picture is hidden while the thumbnail shows
-  (a picture that can't be read keeps its chip). The thumbnail reads the file live through `Files` as the reader, so it
-  shows after a reload and on every device too.
+  (a picture that can't be read keeps its chip). The chip is hidden from the first frame, also when a chat is opened
+  again, and the spaces its words left in the message go with it, so nothing is drawn in its place. The thumbnail reads
+  the file live through `Files` as the reader, so it shows after a reload and on every device too.
 
 ## Next milestone
 

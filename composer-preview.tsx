@@ -232,6 +232,39 @@ function hasVisibleText(text: string): boolean {
 }
 
 /**
+ * The attribute on a composer's field whose draft holds only the hidden chips of previewed files: the empty line the
+ * last of them would leave goes with it, the previews standing in their place (`media.module.css`). A press or a key
+ * in the field gives the line back.
+ */
+const CARRIED = "data-media-preview-carried";
+
+/** The fields whose empty line a press or a key gave back, until their previews go (`CARRIED`). */
+const revealed = new WeakSet<Element>();
+
+/**
+ * Whether `prompt` holds anything of the draft's besides the hidden chips of its previewed files (`CHIP_HIDDEN`): the
+ * person's words (the editor's zero-width spaces left out), or any chip the preview does not stand in for (a quote, a
+ * paste, another mention).
+ */
+function hasWords(prompt: Element): boolean {
+	for (const child of prompt.childNodes) {
+		if (child instanceof HTMLElement && child.hasAttribute(CHIP_HIDDEN)) continue;
+		if (child instanceof HTMLElement && child.hasAttribute("data-chip-id")) return true;
+		if ((child.textContent ?? "").replaceAll(ZERO_WIDTH_SPACE, "").trim() !== "") return true;
+	}
+	return false;
+}
+
+/**
+ * Whether `field`'s draft holds only the hidden chips of its previewed files (`CARRIED`): the empty line under them
+ * would be the whole of the field's text.
+ */
+function carriedBy(field: Element): boolean {
+	const prompt = field.querySelector('[contenteditable="true"]');
+	return prompt !== null && !hasWords(prompt);
+}
+
+/**
  * What a deletion at a caret in `field` may meet, in the field's order: each chip's host and each text node with
  * something a person sees. A chip's host holds the drawn chip (not the field's text, never walked into); a block the
  * browser wrapped a line in is walked into.
@@ -534,12 +567,20 @@ export function PastePreview({ where }: ComposerButtonProps) {
 	// run on the DOM's own changes as they happen, so the chip is never drawn a frame before its preview hides it.
 	useLayoutEffect(() => {
 		const chips = hidden.current;
+		const scope = root ?? document;
+		/** Every field of the scope with the empty line taken (`CARRIED`) gives it back. */
+		const giveLinesBack = () => {
+			for (const field of scope.querySelectorAll(`[data-composer-field][${CARRIED}]`)) {
+				field.removeAttribute(CARRIED);
+				revealed.delete(field);
+			}
+		};
 		if (files.length === 0) {
 			hideChips(NO_CHIPS, chips);
 			setPanels(NO_PANELS);
+			giveLinesBack();
 			return;
 		}
-		const scope = root ?? document;
 		const find = () => {
 			const fields = [...scope.querySelectorAll("[data-composer-field]")];
 			const found = new Map<string, Element>();
@@ -560,12 +601,57 @@ export function PastePreview({ where }: ComposerButtonProps) {
 				}
 			}
 			hideChips(marked, chips);
+			// A field whose draft is only its previewed files' hidden chips keeps no empty line under them: the preview
+			// shows the files, and a press or a key in the field gives the line back (see `reveal` below).
+			const shown = new Set<Element>(found.values());
+			for (const field of fields) {
+				if (!shown.has(field)) revealed.delete(field);
+				if (shown.has(field) && carriedBy(field) && !revealed.has(field)) field.setAttribute(CARRIED, "");
+				else field.removeAttribute(CARRIED);
+			}
 			setPanels((before) => (samePanels(before, found) ? before : found));
+		};
+		// A press or a key in a carried field is the person asking for the line: it comes back under the caret, at the
+		// end of the draft (a press that missed the hidden line puts the caret where they meant to type). The press is
+		// `mousedown`, its own default (focus going to what was clicked, and so off the editor) held back, so the caret
+		// stays in the editor the person just asked for.
+		const reveal = (event: Event) => {
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			const field = target.closest(`[data-composer-field][${CARRIED}]`);
+			if (field === null) return;
+			// A press on a preview or its × is the preview's own.
+			if (target.closest("[data-media-preview-thumbs]") !== null) return;
+			revealed.add(field);
+			field.removeAttribute(CARRIED);
+			if (event.type === "input") return;
+			const prompt = field.querySelector<HTMLElement>('[contenteditable="true"]');
+			if (prompt === null || document.activeElement === prompt) return;
+			// A press on one of the composer's own controls (Attach, a model picker) is that control's: the line comes
+			// back, the focus stays with the control.
+			if (target.closest("button, a, input, textarea, select, [role='button']") !== null) return;
+			if (event.cancelable) event.preventDefault();
+			prompt.focus();
+			const range = document.createRange();
+			range.selectNodeContents(prompt);
+			range.collapse(false);
+			const selection = document.getSelection();
+			selection?.removeAllRanges();
+			selection?.addRange(range);
 		};
 		find();
 		const observer = new MutationObserver(find);
 		observer.observe(scope, { childList: true, subtree: true, characterData: true });
-		return () => observer.disconnect();
+		document.addEventListener("mousedown", reveal, true);
+		document.addEventListener("keydown", reveal, true);
+		document.addEventListener("input", reveal, true);
+		return () => {
+			observer.disconnect();
+			document.removeEventListener("mousedown", reveal, true);
+			document.removeEventListener("keydown", reveal, true);
+			document.removeEventListener("input", reveal, true);
+			giveLinesBack();
+		};
 	}, [files, root]);
 	// A preview part that goes away (its plugin off, its place left) shows again the chips whose previews it hid.
 	useEffect(() => {

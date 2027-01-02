@@ -8,6 +8,10 @@
 // section its conversation, the session's frame its session; the entry's file mentions (`picturesOfEntry`) give the
 // machine and path, and the files plugin's `Files` reads the bytes as the reader (as the preview card does). A message
 // whose entry, mention or bytes can't be had shows only its chip, as before.
+//
+// The chip goes as the thumbnail comes: a scan hides it (and the spaces its words left in the message) in the task the
+// transcript drew it, so a chat opened again, a row the transcript redraws, or a slow read never draws the chip again;
+// only a picture that can't be shown gives the chip and its spaces back.
 
 import { ImageViewer, type ImageViewerItem } from "@earendil-works/elanor-react";
 import { type SessionId, sessionOf, type WorkspaceId, withAbortSignal } from "@earendil-works/pi-roam/v1";
@@ -28,6 +32,82 @@ const NO_READ = [] as const;
 
 /** The attribute on a chip a drawn thumbnail takes the place of (shared with `composer-preview.tsx`): it is hidden. */
 const CHIP_HIDDEN = "data-media-preview-hidden";
+
+/**
+ * The space a hidden chip leaves beside it in a message's words, and where it was: the run before the chip (the last
+ * space of it) or the one after (its first). A message's mention is wrapped in the spaces of the words it replaced
+ * (`Upload › image.png nothing here`, said `@image.png nothing here`), so a chip that only goes leaves two of them
+ * where it stood: one is given back with the chip.
+ */
+const leftSpaces = new WeakMap<HTMLElement, { readonly node: Text; readonly side: "before" | "after" }>();
+
+/**
+ * Hides `chip`, its file's thumbnail taking its place: unseen, and the space it leaves in the message taken with it.
+ * The hide is an inline `!important`, not only `CHIP_HIDDEN`'s rule: a mention chip in a message is drawn
+ * `display: inline-block` by its own sheet, which wins over the plugin's rule at the same weight.
+ */
+function hideChip(chip: HTMLElement): void {
+	chip.style.setProperty("display", "none", "important");
+	chip.setAttribute(CHIP_HIDDEN, "");
+	takeSpaceBeside(chip);
+}
+
+/** Shows `chip` again (its picture can't be shown, or the hold ends), the space it left given back with it. */
+function showChip(chip: HTMLElement): void {
+	chip.style.removeProperty("display");
+	chip.removeAttribute(CHIP_HIDDEN);
+	giveSpaceBack(chip);
+}
+
+/**
+ * The space the mention's own words had, beside `chip`: the last of the words before it, or — a mention that starts
+ * its message — the first of those after. One side is always the one taken, whatever an earlier scan left: a scan
+ * finds the run without its space and does nothing, and one the transcript sets again (a redraw) has the space back
+ * for the next scan to take again, never both sides' spaces going.
+ */
+function takeSpaceBeside(chip: HTMLElement): void {
+	const taken = leftSpaces.get(chip);
+	if (taken !== undefined) {
+		// Still taken from the same run, with the space given back by a redraw: it goes again.
+		if (hasSpace(taken)) takeSpace(taken);
+		return;
+	}
+	const before = chip.previousSibling;
+	if (before instanceof Text) {
+		if (!before.data.endsWith(" ")) return;
+		const space = { node: before, side: "before" as const };
+		takeSpace(space);
+		leftSpaces.set(chip, space);
+		return;
+	}
+	const after = chip.nextSibling;
+	if (!(after instanceof Text) || !after.data.startsWith(" ")) return;
+	const space = { node: after, side: "after" as const };
+	takeSpace(space);
+	leftSpaces.set(chip, space);
+}
+
+/** Whether the run `taken` names still holds the space at its side. */
+function hasSpace(taken: { readonly node: Text; readonly side: "before" | "after" }): boolean {
+	return taken.side === "before" ? taken.node.data.endsWith(" ") : taken.node.data.startsWith(" ");
+}
+
+/**
+ * Takes the one space `taken` names (U+0020, as a message's words carry it). The run is the transcript's: React sets
+ * it again on a redraw, the space with it, which `takeSpaceBeside` reads and takes once more.
+ */
+function takeSpace(taken: { readonly node: Text; readonly side: "before" | "after" }): void {
+	taken.node.data = taken.side === "before" ? taken.node.data.slice(0, -1) : taken.node.data.slice(1);
+}
+
+/** The space `takeSpaceBeside` took back, where the run still has its place for it. */
+function giveSpaceBack(chip: HTMLElement): void {
+	const taken = leftSpaces.get(chip);
+	if (taken === undefined) return;
+	leftSpaces.delete(chip);
+	if (!taken.node.isConnected || hasSpace(taken)) return;
+	taken.node.data = taken.side === "before" ? `${taken.node.data} ` : ` ${taken.node.data}`;
+}
 
 /** No targets, and the empty map of entries read. */
 const NO_TARGETS: readonly Target[] = [];
@@ -148,17 +228,16 @@ function sameTargets(a: readonly Target[], b: readonly Target[]): boolean {
  */
 export function SentPreviews() {
 	const [targets, setTargets] = useState<readonly Target[]>(NO_TARGETS);
-	// The last scan's targets: a chip the transcript redraws keeps the hide its picture already gave it.
+	// The last scan's targets: the chips it hid and the hosts it made, for the hold's end.
 	const last = useRef<readonly Target[]>(NO_TARGETS);
 	// Laid out before the frame paints and run on the DOM's own changes as they happen, so a bubble's chip is hidden
-	// with the thumbnail it gives way to, never a frame before or after.
+	// in the same task the transcript drew it (a scan's own targets are hidden here, not a render later), with the
+	// space its words left. A chat opened again, or a row the transcript redraws, finds its chips hidden from the first
+	// frame: the chip never shows again while its picture loads, on every visit.
 	useLayoutEffect(() => {
 		const find = () => {
 			const next = scan();
-			const hidden = new Set(
-				last.current.filter((each) => each.chip.hasAttribute(CHIP_HIDDEN)).map((each) => each.key),
-			);
-			for (const target of next) if (hidden.has(target.key)) target.chip.setAttribute(CHIP_HIDDEN, "");
+			for (const target of next) hideChip(target.chip);
 			last.current = next;
 			setTargets((before) => (sameTargets(before, next) ? before : next));
 		};
@@ -167,7 +246,7 @@ export function SentPreviews() {
 		observer.observe(document.body, { childList: true, subtree: true });
 		return () => {
 			observer.disconnect();
-			for (const target of last.current) target.chip.removeAttribute(CHIP_HIDDEN);
+			for (const target of last.current) showChip(target.chip);
 			last.current = NO_TARGETS;
 			for (const host of document.querySelectorAll("[data-media-preview-sent-host]")) host.remove();
 		};
@@ -263,9 +342,15 @@ function SentGroup({
 		<>
 			{targets.map((target) => {
 				const pictures = entries.get(target.entry);
-				if (pictures === undefined || pictures === null) return null;
-				const picture = pictureNamed(pictures, target.name, target.index);
-				if (picture === undefined) return null;
+				// Its conversation's feed couldn't be read: nothing more can be learned of its picture, so the chip
+				// comes back rather than staying hidden for a thumbnail that never comes.
+				if (hold.kind === "failed") return <ChipBack chip={target.chip} key={target.key} />;
+				// Its entry not read yet: the chip stays hidden, its thumbnail's place empty meanwhile, so nothing
+				// comes back while it is read.
+				if (pictures === undefined) return null;
+				const picture = pictures === null ? undefined : pictureNamed(pictures, target.name, target.index);
+				// No picture to show (an entry that can't be read, a file that isn't one): its chip comes back.
+				if (picture === undefined) return <ChipBack chip={target.chip} key={target.key} />;
 				return (
 					<SentPicture
 						chip={target.chip}
@@ -283,9 +368,20 @@ function SentGroup({
 }
 
 /**
+ * A picture chip whose picture can't be shown after all (an entry that can't be read, a file that isn't a picture):
+ * its chip comes back, with the space it left. Draws nothing.
+ */
+function ChipBack({ chip }: { readonly chip: HTMLElement }) {
+	useLayoutEffect(() => showChip(chip), [chip]);
+	return null;
+}
+
+/**
  * One picture of a sent message: its bytes read through the files plugin's `Files` as the reader, drawn as a square
  * thumbnail portalled into the message bubble's host (`host`), a press opening it full screen (Elanor's
- * `ImageViewer`, as the preview card's picture does). Nothing while it loads, or when it can't be read or decoded.
+ * `ImageViewer`, as the preview card's picture does). Its chip is hidden as it mounts, in the layout pass before the
+ * frame paints, and stays hidden while the bytes are read (a chat opened again, a row redrawn: the chip is hidden from
+ * its first frame). Nothing while it loads, or when it can't be read or decoded: then the chip comes back.
  */
 function SentPicture(props: {
 	readonly session: SessionId;
@@ -302,13 +398,18 @@ function SentPicture(props: {
 	const action = useAction(hold.kind === "ready" ? hold.held : undefined);
 	const run = useEffectEvent(action.overlap);
 	const [picture, setPicture] = useState<LoadedPicture | undefined>(undefined);
-	// The thumbnail takes the chip's place in the bubble: the chip is hidden as the thumbnail draws, in the same commit
-	// before the frame paints, and shown again if the thumbnail goes or never came (a file that can't be read stays its chip).
+	const [unreadable, setUnreadable] = useState(false);
+	// No bytes to be had (the machine's `Files` failed: no Use there, the machine gone): the chip stays its own.
+	const gone = unreadable || hold.kind === "failed";
+	// The thumbnail takes the chip's place in the bubble, in the same layout pass as this mounts (a scan hid it
+	// already; this keeps a row the transcript redraws hidden from its first frame).
 	useLayoutEffect(() => {
-		if (picture === undefined) return;
-		chip.setAttribute(CHIP_HIDDEN, "");
-		return () => chip.removeAttribute(CHIP_HIDDEN);
-	}, [chip, picture]);
+		if (!gone) hideChip(chip);
+	}, [chip, gone]);
+	// A picture that can't be read or decoded keeps its chip: shown again, where the bubble's text holds it.
+	useLayoutEffect(() => {
+		if (gone) showChip(chip);
+	}, [chip, gone]);
 	useEffect(() => {
 		if (files === undefined) return;
 		const abort = new AbortController();
@@ -319,11 +420,17 @@ function SentPicture(props: {
 					if (result.kind === "done") result.value.release();
 					return;
 				}
-				if (result.kind !== "done") return;
+				if (result.kind !== "done") {
+					setUnreadable(true);
+					return;
+				}
 				release = result.value.release;
 				setPicture(result.value);
 			},
-			() => {},
+			// The read failed: the chip comes back, as for a picture that can't be decoded.
+			() => {
+				if (!abort.signal.aborted) setUnreadable(true);
+			},
 		);
 		return () => {
 			abort.abort();

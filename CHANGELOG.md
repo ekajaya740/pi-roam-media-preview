@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.4.6]
+
+- A composer holding only an attached file's preview (no words in the draft) no longer keeps the empty line under the
+  previews where the hidden `Upload › image.png` chip stood: the preview stands in its place, and the composer is the
+  preview card over its controls. A keystroke, a paste, or a press in the field gives the line back under the caret,
+  and the draft's own text (or any chip that isn't a previewed file's) keeps it from the first.
+
+## [0.4.5]
+
+- A sent message's picture chip leaves no space behind. Its file chip is wrapped in the spaces of the words it replaced
+  (`Upload › image.png nothing here`, said `@image.png nothing here`), so hiding the chip left two spaces where it stood
+  (a gap mid-sentence, an indent on a message that starts with the file); one of them goes with the chip and comes back
+  with it.
+- The chip is really hidden in a message now: a mention chip's own style draws it `display: inline-block`, which won
+  over the plugin's rule at the same weight, so the chip stayed drawn in bubbles since 0.4.3 while its thumbnail was
+  there. The hide is an inline `!important`, which that rule can't win over.
+- No skeleton square while a thumbnail loads (the chip goes and the thumbnail takes its place): the bubble is left as
+  it was, with nothing new drawn for a picture still on its way.
+
+## [0.4.4]
+
+- A sent message's chip no longer shows up again when a chat is opened again (leaving it for Home and coming back: the
+  chip was drawn for the seconds its picture took to load). The chip is hidden in the same task the transcript draws it,
+  before the frame paints, and a picture that can't be read still gives the chip back. The row a transcript redraws
+  keeps the hide too, so the chip never comes back mid-read.
+
 ## [0.4.3]
 
 - A sent message's picture thumbnail now takes the place of its file chip in the bubble: the chip is hidden while the
